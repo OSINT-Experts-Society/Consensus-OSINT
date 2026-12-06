@@ -71,7 +71,7 @@ def _whats_new(root, version):
         pass
     try:
         notes_path = Path(__file__).resolve().parents[1] / "data" / "release_notes.json"
-        if notes_path.stat().st_size > 256 * 1024:
+        if notes_path.stat().st_size > manager.MAX_RELEASE_NOTES:
             return ""
         notes = json.loads(notes_path.read_text(encoding="utf-8"))
         if notes["schema"] != 1:

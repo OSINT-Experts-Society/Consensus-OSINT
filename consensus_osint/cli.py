@@ -19,6 +19,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import time
 import unicodedata
@@ -31,7 +32,7 @@ from . import __version__
 from .core.config import KNOWN_DEFAULTS, config_path, get_config, set_key, unused_settings
 from .core.console import Printer
 from .core.http import Http
-from .core.models import Finding, QueryType, ScanSummary, Status, dedupe_findings
+from .core.models import Finding, QueryType, ScanSummary, Status, dedupe_findings, validate_saved_queries
 from .core.modules import Context, all_modules
 from .core.sitesdb import SiteDB, save_override, site_keys
 
@@ -146,7 +147,7 @@ def add_scan_options(p: argparse.ArgumentParser, *, full_help: bool = False) -> 
     p.add_argument("--help-all", action="help", help="show every scan option")
     g = p.add_argument_group("output")
     g.add_argument("-o", "--output", action=_SingleOutput, help="save results to FILE (format from extension or -f)")
-    g.add_argument("-f", "--format", choices=["txt", "json", "jsonl", "csv", "md", "html", "pdf", "neo4j", "xmind", "graph-html"],
+    g.add_argument("-f", "--format", choices=["txt", "json", "jsonl", "csv", "md", "html", "pdf", "neo4j", "xmind", "graph-html", "osintracker"],
                    help="report format for -o")
     g.add_argument("-a", "--all", action="store_true", help="show/save every result, not only found ones")
     g.add_argument("--jsonl", action="store_true", help="stream results as JSON lines to stdout")
@@ -356,7 +357,7 @@ def build_parser(*, full_help: bool = False, color: bool = True, scan_defaults=N
     rp.add_argument("json_file", help="saved scan results: a .json (or .jsonl) file written by scan -o")
     rp.add_argument("-o", "--output", required=True, action=_SingleOutput,
                     help="report to write; the extension selects the format, e.g. report.html or evidence.graph.html")
-    rp.add_argument("-f", "--format", choices=["txt", "json", "jsonl", "csv", "md", "html", "pdf", "neo4j", "xmind", "graph-html"],
+    rp.add_argument("-f", "--format", choices=["txt", "json", "jsonl", "csv", "md", "html", "pdf", "neo4j", "xmind", "graph-html", "osintracker"],
                     help="report format, when the output extension does not select one")
     rp.add_argument("-a", "--all", action="store_true", help="include every saved result, not only found ones")
     rp.add_argument("--compare-queries", action=argparse.BooleanOptionalAction, default=None,
@@ -993,6 +994,20 @@ class Scanner:
 # ---------------------------------------------------------------------------
 # commands
 # ---------------------------------------------------------------------------
+def _output_is_input(output: Path, source: str | Path) -> bool:
+    """Detect an existing input file even when the shell gives it to us as stdin."""
+    if not output.exists():
+        return False
+    if str(source) != "-":
+        listing = Path(source).expanduser()
+        return listing.exists() and output.samefile(listing)
+    try:
+        incoming = os.fstat(sys.stdin.fileno())
+    except (AttributeError, OSError):  # In-memory input has no file descriptor.
+        return False
+    return os.path.samestat(incoming, output.stat())
+
+
 def _read_input_text(path: str | Path) -> str:
     """Read UTF-8 input, also accepting explicit UTF-16/32 byte-order marks."""
     if str(path) == "-":
@@ -1109,10 +1124,16 @@ def _save_problem(exc: Exception, output: str | Path) -> str:
     return f"could not save report: {exc}"
 
 
-def _format_note(output: str | Path, fmt: str | None) -> str | None:
+def _format_note(output: str | Path, fmt: str | None, include_all: bool = False) -> str | None:
     """Say so when -f overrides what the file ending suggests, because other programs trust the ending."""
     from .core.reports import infer_format
 
+    if infer_format(output, fmt) == "osintracker":
+        from .core.osintracker import import_hint
+        hint = import_hint(include_all)
+        if Path(output).suffix.lower() != ".json":
+            hint += " Use a .json file extension for the import picker."
+        return hint
     if not fmt:
         return None
     try:
@@ -1177,16 +1198,17 @@ def cmd_scan(args: argparse.Namespace, *, on_summary=None, on_report_saved=None,
         print("output is a directory: give a report filename, such as reports/results.html", file=sys.stderr)
         return 2
     if args.output:
+        from .core.reports import check_report_destination
+
+        check_report_destination(Path(args.output).expanduser())
         for parent in Path(args.output).expanduser().parents:
             if parent.exists() and not parent.is_dir():
                 print(f"output parent is not a directory: {parent}", file=sys.stderr)
                 return 2
-    if args.output and args.input and args.input != "-":
-        target, listing = Path(args.output).expanduser(), Path(args.input).expanduser()
-        if target.exists() and listing.exists() and target.samefile(listing):
-            print(f"{args.output} is the list of identifiers being read (-i); choose another report name so the "
-                  "list is kept", file=sys.stderr)
-            return 2
+    if args.output and args.input and _output_is_input(Path(args.output).expanduser(), args.input):
+        print(f"{args.output} is the list of identifiers being read (-i); choose another report name so the "
+              "list is kept", file=sys.stderr)
+        return 2
     if args.output and not args.format:   # fail before the scan, not after it
         from .core.reports import infer_format
 
@@ -1195,7 +1217,7 @@ def cmd_scan(args: argparse.Namespace, *, on_summary=None, on_report_saved=None,
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-    if not args.output and args.format in ("html", "pdf", "neo4j", "xmind", "graph-html"):
+    if not args.output and args.format in ("html", "pdf", "neo4j", "xmind", "graph-html", "osintracker"):
         print(f"format {args.format} requires --output", file=sys.stderr)
         return 2
     stdout_report = args.format is not None and not args.output and not args.jsonl
@@ -1339,15 +1361,15 @@ def cmd_scan(args: argparse.Namespace, *, on_summary=None, on_report_saved=None,
     save_failed = False
     if args.output:
         try:
-            from .core.reports import save_report
+            from .core.reports import infer_format, save_report
 
             if printer.terminal_ui:
                 printer.terminal_ui.update("Saving report")
             path = save_report(summary, args.output, args.format, include_all=args.all)
-            if on_report_saved is not None and args.all:
+            if on_report_saved is not None and args.all and infer_format(path, args.format) != "osintracker":
                 on_report_saved(summary, path)
             printer.report_saved(path)
-            if note := _format_note(args.output, args.format):
+            if note := _format_note(args.output, args.format, args.all):
                 printer.warn(note)
         except Exception as exc:  # noqa: BLE001
             printer.warn(_save_problem(exc, args.output))
@@ -1524,40 +1546,99 @@ def cmd_modules(args: argparse.Namespace) -> int:
 
 
 
-def _saved_findings(rows: list) -> list:
+def _saved_findings(rows: list, line_numbers: list | None = None) -> list:
     """Load saved results, naming the entry at fault: a hand-edited file can hold thousands."""
     findings = []
     for number, row in enumerate(rows, 1):
         try:
             findings.append(Finding.from_dict(row))
         except ValueError as exc:
-            raise ValueError(f"saved result {number} of {len(rows)}: {exc}") from exc
+            location = f"JSONL line {line_numbers[number - 1]}: " if line_numbers is not None else ""
+            raise ValueError(f"{location}saved result {number} of {len(rows)}: {exc}") from exc
     return findings
 
 
-def _jsonl_scan(text: str) -> dict | None:
+def _jsonl_summary(text: str, source: str) -> ScanSummary | None:
     """Accept Consensus's own JSON Lines results (one result per line) as report input."""
-    findings = []
-    for line in text.splitlines():
+    rows, line_numbers = [], []
+    declared_jsonl = Path(source).suffix.lower() == ".jsonl"
+    # Accept conventional record endings. Unicode separators can be part of a quoted value.
+    for number, line in enumerate(re.split(r"\r\n?|\n", text), 1):
         if not line.strip():
             continue
         try:
             row = json.loads(line)
-        except (json.JSONDecodeError, RecursionError):
-            return None
-        if not isinstance(row, dict) or not {"query", "status"} <= row.keys():
-            return None
-        findings.append(row)
-    if not findings:
-        return None
-    queries = {(row["query"], row.get("query_type")): {"query": row["query"], "type": row.get("query_type") or "username",
-                                                      "depth": row.get("depth") or 0, "parent": row.get("parent")}
-               for row in reversed(findings) if isinstance(row["query"], str)}
-    data = {"queries": list(reversed(queries.values())), "findings": findings}
-    times = [row["ts"] for row in findings if type(row.get("ts")) in (int, float) and math.isfinite(row["ts"]) and row["ts"] > 0]
-    if times:
-        data.update(started=min(times), finished=max(times))
-    return data
+            if not isinstance(row, dict) or not {"query", "status"} <= row.keys():
+                raise ValueError("expected a finding with query and status fields")
+        except (ValueError, RecursionError) as exc:
+            if not (declared_jsonl or rows):
+                return None
+            detail = f"{exc.msg} at column {exc.colno}" if isinstance(exc, json.JSONDecodeError) else str(exc)
+            raise ValueError(f"{source} is not a saved scan: JSONL line {number}: {detail}") from exc
+        rows.append(row)
+        line_numbers.append(number)
+    return _summary_from_result_rows(rows, line_numbers) if rows else None
+
+
+def _summary_from_result_rows(rows: list, line_numbers: list | None = None) -> ScanSummary:
+    findings = _saved_findings(rows, line_numbers)
+    queries = {}
+    for f in findings:
+        queries.setdefault((f.query, f.query_type), {"query": f.query, "type": f.query_type,
+                                                    "depth": f.depth, "parent": f.parent})
+    times = [f.ts for f in findings if f.ts is not None and f.ts > 0]
+    return ScanSummary(queries=list(queries.values()), findings=findings,
+                       started=min(times, default=0), finished=max(times, default=None))
+
+
+def _load_report_summary(text: str, source: str) -> ScanSummary:
+    try:
+        data = json.loads(text)
+    except RecursionError as exc:
+        raise ValueError("saved report JSON is nested too deeply") from exc
+    except json.JSONDecodeError as exc:
+        summary = _jsonl_summary(text, source)
+        if summary is None:
+            raise ValueError(f"{source} is not a saved scan: it is not valid JSON ({exc}). "
+                             "Save results with: consensus scan ... -a -o scan.json") from exc
+        return summary
+    if isinstance(data, dict) and {"query", "status"} <= data.keys() and "findings" not in data:
+        line_numbers = None
+        if Path(source).suffix.lower() == ".jsonl":
+            whitespace = text[:len(text) - len(text.lstrip())]
+            line_numbers = [1 + len(re.findall(r"\r\n?|\n", whitespace))]
+        return _summary_from_result_rows([data], line_numbers)
+    if not isinstance(data, dict):
+        raise ValueError("saved report must be a JSON object")
+    if data and not data.keys() & {"generator", "generated", "queries", "started", "finished", "options",
+                                   "counts", "findings", "comparisons"}:
+        raise ValueError(f"{source} is not a saved scan: it has no findings or queries. "
+                         "Save results with: consensus scan ... -a -o scan.json")
+    for key, expected in (("queries", list), ("findings", list), ("options", dict)):
+        if key in data and not isinstance(data[key], expected):
+            raise ValueError(f"saved report has an invalid {key} field")
+    validate_saved_queries(data.get("queries", []))
+    for key in ("started", "finished"):
+        value = data.get(key)
+        if value is None:
+            continue
+        try:
+            valid = type(value) in (int, float) and math.isfinite(value)
+        except OverflowError:
+            valid = False
+        if not valid:
+            raise ValueError(f"saved report {key} must be a finite number or null")
+    summary = ScanSummary(queries=data.get("queries", []), started=data.get("started", 0), finished=data.get("finished"),
+                          options=data.get("options", {}), findings=_saved_findings(data.get("findings", [])))
+    recorded_counts = data.get("counts", {})
+    if isinstance(recorded_counts, dict):
+        total = sum(n for k, n in recorded_counts.items()
+                    if k in {status.value for status in Status} and type(n) is int and n >= 0)
+        if total > len(summary.findings):
+            prior = summary.options.get("_input_omitted_results", 0)
+            prior = prior if type(prior) is int and prior >= 0 else 0
+            summary.options["_input_omitted_results"] = prior + total - len(summary.findings)
+    return summary
 
 
 def cmd_report(args: argparse.Namespace, *, in_session=False) -> int:
@@ -1575,58 +1656,19 @@ def cmd_report(args: argparse.Namespace, *, in_session=False) -> int:
             raise ValueError(f"{args.json_file} is a folder: give the saved scan file inside it, such as scan.json")
         if not source.exists():
             raise ValueError(f"{args.json_file} does not exist. Saved scans are written by: consensus scan ... -a -o scan.json")
-        if output.exists() and output.samefile(source):
-            # Rendering over the source replaced a complete saved scan with a filtered copy of itself.
-            raise ValueError(f"{args.output} is the saved scan this report is made from; choose another output name "
-                             "so the saved results are kept")
-    try:
-        text = _read_input_text(args.json_file)
-        data = json.loads(text)
-    except RecursionError as exc:
-        raise ValueError("saved report JSON is nested too deeply") from exc
-    except json.JSONDecodeError as exc:
-        data = _jsonl_scan(text)
-        if data is None:
-            raise ValueError(f"{args.json_file} is not a saved scan: it is not valid JSON ({exc}). "
-                             "Save results with: consensus scan ... -a -o scan.json") from exc
-    if not isinstance(data, dict):
-        raise ValueError("saved report must be a JSON object")
-    if data and not data.keys() & {"generator", "generated", "queries", "started", "finished", "options",
-                                   "counts", "findings", "comparisons"}:
-        raise ValueError(f"{args.json_file} is not a saved scan: it has no findings or queries. "
-                         "Save results with: consensus scan ... -a -o scan.json")
-    for key, expected in (("queries", list), ("findings", list), ("options", dict)):
-        if key in data and not isinstance(data[key], expected):
-            raise ValueError(f"saved report has an invalid {key} field")
-    for key in ("started", "finished"):
-        value = data.get(key)
-        if value is None:
-            continue
-        try:
-            valid = type(value) in (int, float) and math.isfinite(value)
-        except OverflowError:
-            valid = False
-        if not valid:
-            raise ValueError(f"saved report {key} must be a finite number or null")
-    summary = ScanSummary(queries=data.get("queries", []), started=data.get("started", 0), finished=data.get("finished"),
-                          options=data.get("options", {}), findings=_saved_findings(data.get("findings", [])))
+    if _output_is_input(output, args.json_file):
+        raise ValueError(f"{args.output} is the saved scan this report is made from; choose another output name "
+                         "so the saved results are kept")
+    summary = _load_report_summary(_read_input_text(args.json_file), args.json_file)
     if getattr(args, "compare_queries", None) is not None:
         summary.options["compare_queries"] = args.compare_queries
-    recorded_counts = data.get("counts", {})
-    if isinstance(recorded_counts, dict):
-        total = sum(n for k, n in recorded_counts.items()
-                    if k in {status.value for status in Status} and type(n) is int and n >= 0)
-        if total > len(summary.findings):
-            prior = summary.options.get("_input_omitted_results", 0)
-            prior = prior if type(prior) is int and prior >= 0 else 0
-            summary.options["_input_omitted_results"] = prior + total - len(summary.findings)
     path = save_report(summary, args.output, args.format, include_all=args.all)
     if summary.options.get("_input_omitted_results"):
         Printer().warn("The saved input omitted some results; re-rendering cannot recover them. Totals describe available rows.")
     printer = Printer()
     printer.identity()
     printer.report_saved(path)
-    if note := _format_note(args.output, args.format):
+    if note := _format_note(args.output, args.format, args.all):
         printer.warn(note)
     if not in_session:
         printer.command_menu()
