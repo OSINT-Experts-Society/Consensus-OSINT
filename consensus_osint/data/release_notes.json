@@ -2,6 +2,15 @@
   "schema": 1,
   "releases": [
     {
+      "version": "0.4.15",
+      "previous_version": "0.4.14",
+      "new_modules": [],
+      "bug_fixes": [],
+      "other_changes": [
+        "coverage-counts: Update the package description and README to the current count of 12,600+ lookup checks."
+      ]
+    },
+    {
       "version": "0.4.14",
       "previous_version": "0.4.13",
       "new_modules": [
