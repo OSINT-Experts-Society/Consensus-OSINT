@@ -3,9 +3,13 @@ from consensus_osint.vendor.user_scanner.core.result import Result
 
 
 def validate_tindie(user: str) -> Result:
+    if len(user) > 15:
+        return Result.skipped("Tindie usernames are limited to 15 characters")
     signup_url = "https://www.tindie.com/accounts/signup/"
 
     def process(landing):
+        if landing.status_code == 429:
+            return Result.error("Rate limited; try again later")
         if landing.status_code != 200:
             return Result.error(f"Unexpected signup status: {landing.status_code}")
 

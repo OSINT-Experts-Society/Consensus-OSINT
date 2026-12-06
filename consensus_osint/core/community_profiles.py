@@ -11,6 +11,20 @@ from .models import Status
 from .provider_contracts import has_service_error
 
 CONTRACTS = frozenset({"discourse", "mediawiki", "lemmy", "mastodon", "gitea", "gitlab"})
+_GITLAB_ORIGINS = {"gitlab": "https://gitlab.com", "arch-linux-gitlab": "https://gitlab.archlinux.org"}
+
+
+def catalogue_contract(site):
+    if site.detect.get("type") == "profile_api":
+        return site.detect.get("contract") or ""
+    origin = _GITLAB_ORIGINS.get(site.id)
+    if (origin and site.method == "GET" and site.id_type == "username" and site.payload is None
+            and not site.headers and not site.strip_chars and site.url == origin + "/{username}"
+            and site.url_probe == origin + "/api/v4/users?username={username}"
+            and site.detect == {"type": "wmn", "found_status": [200], "found_strings": ['"id":'],
+                                "missing_status": [200], "missing_strings": ["[]"]}):
+        return "gitlab"
+    return None
 
 
 def valid_query(contract, query):
@@ -46,6 +60,27 @@ def _profile_url(value, expected):
         )
     except ValueError:
         return False
+
+
+def native_request_identity(url, options):
+    """Recognize only the public community profile GETs that use the vendor callback."""
+    if (not isinstance(url, str) or not isinstance(options.get("show_url"), str)
+            or not options["show_url"] or options.get("method", "GET").upper() != "GET"
+            or options.get("data") or options.get("json")):
+        return None
+    path = urlsplit(url).path
+    params = options.get("params") or {}
+    if not isinstance(params, dict):
+        return None
+    if (path.startswith("/u/") and path.endswith(".json") and not params
+            and url == options["show_url"] + ".json"):
+        return "discourse", unquote(path[3:-5])
+    if (path.endswith("/api.php") and params.get("action") == "query"
+            and params.get("list") == "users" and str(params.get("formatversion")) == "2"):
+        return "mediawiki", params.get("ususers")
+    if path == "/api/v3/user" and "username" in params:
+        return "lemmy", params["username"]
+    return None
 
 
 def outcome(contract, code, text, query, headers, profile_url):

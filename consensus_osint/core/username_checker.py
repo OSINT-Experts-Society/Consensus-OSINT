@@ -1,19 +1,11 @@
 """Data-driven username check: build the request for a :class:`Site`, run it,
 and evaluate the response with the unified detection rules.
 
-Detection semantics (superset of Sherlock, Maigret and WhatsMyName):
-
-``status_code``   FOUND when 2xx and status not in ``missing_status``.
-``message``       NOT_FOUND when any ``missing_strings`` occurs in the body; when
-                  ``found_strings`` is non-empty at least one must occur, else NOT_FOUND;
-                  otherwise FOUND.
-``response_url``  request made without following redirects; FOUND when 2xx and
-                  (if given) a presence string occurs.
-``wmn``           FOUND when status in ``found_status`` and ``found_strings`` occur
-                  and no ``missing_strings`` occur; NOT_FOUND when status in
-                  ``missing_status`` and (if given) ``missing_strings`` occur or the
-                  presence string is absent; anything else UNKNOWN.
-A list of types means all rules are evaluated and any NOT_FOUND wins.
+Public HTML matches must identify the requested handle as well as satisfy the
+configured profile markers. Explicit missing replies can establish absence.
+Redirects, missing positive markers and conflicting signals remain uncertain.
+Providers with a structured response contract use their own status and identity
+checks before generic catalogue detection.
 
 Before the rules run, bot-protection / error pages are classified (see
 ``errors.py``) and yield BLOCKED / RATE_LIMITED / UNKNOWN instead of a silent
@@ -24,10 +16,14 @@ impersonation as well.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import time
+import unicodedata
 
 from .errors import detect_error_page
+from .html_evidence import mentions_query, profile_names_query
 from .http import Http, Response
 from .models import Finding, Status
 from .sitesdb import Site
@@ -36,7 +32,67 @@ log = logging.getLogger("consensus.username")
 
 
 def _any_in(needles, hay: str) -> bool:
-    return any(n and n in hay for n in needles)
+    # Some endpoints return a bare numerical result code. A digit in a tag
+    # such as <h1> or in unrelated markup is a different response.
+    return any(n and (hay.strip() == n if n.lstrip("+-").isdigit() else n in hay) for n in needles)
+
+
+def _record_evidence(text, username, missing_strings):
+    """Return account binding and explicit absence for a single declared JSON reply."""
+    def unique(pairs):
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            raise ValueError("duplicate JSON key")
+        return data
+
+    try:
+        record = json.loads(text, object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return False, False
+    if record == []:
+        return None, any(marker.strip() == "[]" for marker in missing_strings)
+    named = None
+    unavailable = False
+    absent = False
+    missing_flag = False
+    has_id = False
+    expected = unicodedata.normalize("NFC", username).casefold()
+    for _ in range(4):
+        if not isinstance(record, dict) or any(k in record for k in ("query", "results", "items", "users")):
+            return False, False
+        unavailable = unavailable or any(record.get(k) for k in ("error", "errors", "missing")) or record.get("exists") is False
+        has_id = has_id or bool(record.get("id") or record.get("userid"))
+        for key in ("error", "message", "detail", "error_type"):
+            value = record.get(key)
+            if isinstance(value, str) and _any_in(missing_strings, value):
+                absent = True
+        for key, negative_value in (("missing", True), ("exists", False)):
+            if record.get(key) is negative_value:
+                prop = json.dumps({key: negative_value}, separators=(",", ":"))
+                if any(marker.strip().replace(" ", "") in (prop, prop[1:-1]) for marker in missing_strings):
+                    missing_flag = True
+        for key in ("username", "userName", "login", "handle", "screen_name"):
+            if key in record:
+                handle = record[key]
+                if not isinstance(handle, str) or unicodedata.normalize("NFC", handle).casefold() not in (expected, "@" + expected):
+                    return False, False
+                named = True
+        wrappers = [record[k] for k in ("data", "profile", "account", "user") if isinstance(record.get(k), dict)]
+        if not wrappers:
+            if named and has_id and (unavailable or absent):
+                return False, False
+            return (None if unavailable or absent else named), (absent or bool(named and missing_flag))
+        if len(wrappers) != 1:
+            return False, False
+        record = wrappers[0]
+    return False, False
+
+
+def _text_names_query(text, username):
+    text = unicodedata.normalize("NFC", text).strip().casefold()
+    name = re.escape(unicodedata.normalize("NFC", username).casefold())
+    return bool(re.fullmatch(r"(?:(?:profile (?:of|owned by)|user(?:name)?|handle)\s*[:=]?\s+)?@?"
+                             + name + r"(?:['’]s (?:page|profile))?", text))
 
 
 # The site refused to process the request (bad form, missing token, wrong method):
@@ -61,9 +117,8 @@ def _heading(text: str, tag: str) -> str:
 def _soft_404(text: str, username: str = "") -> bool:
     """A 200 whose <title> or first <h1> announces a missing page is a soft 404.
 
-    Only consulted for rules with no positive marker: a page carrying the profile
-    marker is a profile whatever its title says.  The username itself is blanked
-    out first, so "fred404" or "notfound_jim" cannot trip the phrase list.
+    The username itself is blanked out first, so "fred404" or "notfound_jim"
+    cannot trip the phrase list.
     """
     head = _heading(text, "title") + " | " + _heading(text, "h1")
     if username:
@@ -86,9 +141,11 @@ def evaluate(site: Site, resp: Response, username: str) -> tuple:
     if mssg_catalogue(site):
         result, _, note = mssg_outcome(status, text, username, resp.headers)
         return result, "bound public profile page", note
-    if d.get("type") == "profile_api":
+    from .community_profiles import catalogue_contract
+    contract = catalogue_contract(site)
+    if contract is not None:
         from .community_profiles import outcome
-        result, _, note = outcome(d.get("contract"), status, text, username, resp.headers, site.profile_url(username))
+        result, _, note = outcome(contract, status, text, username, resp.headers, site.profile_url(username))
         return result, "identity-bound community API", note
     types = d.get("type") or "status_code"
     if isinstance(types, str):
@@ -143,80 +200,59 @@ def evaluate(site: Site, resp: Response, username: str) -> tuple:
     found_strings = _sub(d.get("found_strings") or [])
     missing_strings = _sub(d.get("missing_strings") or [])
     found_status = d.get("found_status") or []
+    positive = _any_in(found_strings, text)
+    missing = _any_in(missing_strings, text)
+    method = "+".join(types)
+    content_type = next((v for k, v in resp.headers.items() if k.lower() == "content-type"), "")
+    markup = "html" in content_type.lower() or re.match(r"\s*<(?:[a-zA-Z]|[!?])", text) is not None
+    structured = "json" in content_type.lower() or text.lstrip().startswith(("{", "["))
+    record_identity = None
+    if structured and text.strip():
+        record_identity, missing = _record_evidence(text, username, missing_strings)
+    if record_identity is False:
+        return Status.UNKNOWN, method, "invalid or unrelated profile record"
+
+    if status == 403:
+        if missing and not positive:
+            return Status.NOT_FOUND, method, "explicit missing marker"
+        return Status.UNKNOWN, method, "access denied without explicit absence"
+    if 300 <= status < 400:
+        return Status.UNKNOWN, method, "unfollowed redirect"
+    if status in (404, 410):
+        if record_identity or (positive and (profile_names_query(text, username) if markup else _text_names_query(text, username))):
+            return Status.UNKNOWN, method, "conflicting profile and missing-page evidence"
+        return Status.NOT_FOUND, method, None
 
     if status in REJECTED_STATUSES and status not in missing_status and status not in found_status:
         return Status.UNKNOWN, "status", f"request rejected (HTTP {status})"
-
-    verdicts = []
-    for t in types:
-        if t == "wmn":
-            ok_status = status in found_status if found_status else 200 <= status < 300
-            has_found = _any_in(found_strings, text) if found_strings else True
-            has_missing = _any_in(missing_strings, text) if missing_strings else False
-            if ok_status and has_found and not has_missing:
-                verdicts.append(Status.FOUND)
-            elif has_missing:
-                verdicts.append(Status.NOT_FOUND)
-            elif missing_status and status in missing_status:
-                verdicts.append(Status.NOT_FOUND)
-            elif ok_status and found_strings and not has_found:
-                # the site answered normally but the page is not a profile
-                verdicts.append(Status.NOT_FOUND)
-            else:
-                verdicts.append(Status.UNKNOWN)
-        elif t == "message":
-            if _any_in(missing_strings, text):
-                verdicts.append(Status.NOT_FOUND)
-            elif 300 <= status < 400 and not (found_strings and _any_in(found_strings, text)):
-                # an unfollowed redirect carrying none of the markers proves nothing either
-                # way - it used to count as "found" for rules that only list a not-found text
-                verdicts.append(Status.UNKNOWN)
-            elif found_strings and not _any_in(found_strings, text):
-                verdicts.append(Status.NOT_FOUND)
-            else:
-                # Maigret heuristic: a non-ASCII username that never appears in
-                # the page is most likely a generic error page.
-                if not found_strings and any(ord(c) > 127 for c in username) and username not in text:
-                    verdicts.append(Status.NOT_FOUND)
-                else:
-                    verdicts.append(Status.FOUND)
-        elif t == "response_url":
-            if 200 <= status < 300 and (not found_strings or _any_in(found_strings, text)):
-                verdicts.append(Status.FOUND)
-            else:
-                verdicts.append(Status.NOT_FOUND)
-        else:  # status_code
-            if 200 <= status < 300 and status not in missing_status:
-                if missing_strings and _any_in(missing_strings, text):
-                    verdicts.append(Status.NOT_FOUND)
-                elif found_strings and not _any_in(found_strings, text):
-                    # markers listed next to a status rule are evidence too: the
-                    # site answered normally but the page is not a profile
-                    verdicts.append(Status.NOT_FOUND)
-                else:
-                    verdicts.append(Status.FOUND)
-            else:
-                verdicts.append(Status.NOT_FOUND)
-
-    method = "+".join(types)
-    if Status.NOT_FOUND in verdicts:
-        return Status.NOT_FOUND, method, None
-    if Status.UNKNOWN in verdicts:
-        return Status.UNKNOWN, method, "ambiguous response"
-    # A rule with no positive marker only knows that "the page loaded"; an empty
-    # body is not a page at all (a CDN stub, a block answered with 200), so it
-    # proves nothing - unless the probe is a HEAD, where no body is expected.
-    positive = bool(found_strings) and _any_in(found_strings, text)
-    if not positive:
-        if not text.strip() and (site.method or "GET").upper() != "HEAD":
-            return Status.UNKNOWN, method, "empty response"
-        if _soft_404(text, username):
-            # the page loaded, but its own title says there is nothing here
-            return Status.NOT_FOUND, method, "soft 404"
-        if not missing_strings and (site.method or "GET").upper() != "HEAD" and username.lower() not in text.lower():
-            # a status-only rule has nothing but "the page loaded"; a page that never even
-            # names the account it supposedly belongs to is not evidence of that account
-            return Status.UNKNOWN, method, "page does not mention the name"
+    if missing and positive:
+        return Status.UNKNOWN, method, "conflicting presence and absence markers"
+    if missing:
+        return Status.NOT_FOUND, method, "explicit missing marker"
+    if not 200 <= status < 300:
+        if status in missing_status and status not in found_status:
+            return Status.NOT_FOUND, method, "declared missing status"
+        return Status.UNKNOWN, method, "unexpected response status"
+    if markup and not structured and _soft_404(text, username):
+        if positive and profile_names_query(text, username):
+            return Status.UNKNOWN, method, "conflicting profile and missing-page evidence"
+        return Status.NOT_FOUND, method, "soft 404"
+    if found_status and "wmn" in types and status not in found_status:
+        if status in missing_status and status != 200:
+            return Status.NOT_FOUND, method, "declared missing status"
+        return Status.UNKNOWN, method, "unexpected response status"
+    if status in missing_status and not positive:
+        # A shared success status without a missing marker is ambiguous.
+        return Status.UNKNOWN, method, "page lacks explicit absence"
+    if not text.strip():
+        return Status.UNKNOWN, method, "empty response"
+    if found_strings and not positive:
+        return Status.UNKNOWN, method, "no configured profile marker"
+    if structured:
+        if not record_identity:
+            return Status.UNKNOWN, method, "response lacks the requested account record"
+    elif not (profile_names_query(text, username) if markup else _text_names_query(text, username)):
+        return Status.UNKNOWN, method, "page does not mention the name"
     return Status.FOUND, method, None
 
 
@@ -309,7 +345,8 @@ async def _check_site(
         return Finding(status=Status.SKIPPED, error="identifier is empty after applying this site's formatting rule", **base)
     if not site.username_allowed(lookup_username):
         return Finding(status=Status.SKIPPED, error="username format not accepted by site", **base)
-    community_contract = site.detect.get("contract") if site.detect.get("type") == "profile_api" else None
+    from .community_profiles import catalogue_contract
+    community_contract = catalogue_contract(site)
     if community_contract:
         from .community_profiles import valid_query
         if site.method != "GET" or site.payload is not None or not valid_query(community_contract, lookup_username):
@@ -473,8 +510,6 @@ async def _check_site(
         # Evidence quality travels with the hit: a profile page normally names the
         # account it belongs to, so a page that never mentions the query is scored
         # lower (underscore-prefixed: metadata, not scraped profile data).
-        from .html_evidence import mentions_query
-
         # A community contract only reports FOUND after binding the returned account
         # to the query under that service's own name rules (a wiki answers
         # "some_name" as "Some name"), which a text search cannot reproduce.

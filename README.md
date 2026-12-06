@@ -45,7 +45,7 @@
 </p>
 
 <!-- maintenance-summary:start -->
-<p align="center"><sub>Last expert review: <strong>18 November 2026</strong> &middot; Accepted 18 November 2026: <strong>941 new websites + 7 existing-site improvements</strong> &middot; 510 candidates remain held &middot; 0 accepted checks have single-sided evidence</sub></p>
+<p align="center"><sub>Last expert review: <strong>06 December 2026</strong> &middot; Accepted 03 December 2026: <strong>1,703 new website hosts + 17 existing-site improvements</strong> &middot; 4797 candidates remain held &middot; 112 accepted checks have single-sided evidence</sub></p>
 <!-- maintenance-summary:end -->
 
 ## Compare
@@ -67,7 +67,7 @@ Lookup activity for **User Scanner, Maigret and WhatsMyName** was rechecked for 
     <tr><th align="left">Tool</th><th align="center">Username</th><th align="center">Email</th><th align="center">Phone</th><th align="center">Duplicate<br>ratio</th><th align="center">Observed lookup<br>update activity</th><th align="center">Last&nbsp;module<br>update</th></tr>
   </thead>
   <tbody>
-    <tr><td align="left"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OSINT-Experts-Society/Consensus-OSINT/main/consensus_osint/templates/consensus-wordmark-dark.svg"><img src="https://raw.githubusercontent.com/OSINT-Experts-Society/Consensus-OSINT/main/consensus_osint/templates/consensus-wordmark-light.svg" width="120" alt="Consensus"></picture><br><strong>Combined solution</strong></td><td align="center"><strong>7,782</strong></td><td align="center"><strong>205</strong></td><td align="center"><strong>2</strong></td><td align="center"><strong>Deduplicated</strong><br><sub>default searches</sub></td><td align="center"><strong>Weekly review<br>target</strong></td><td align="center">18&nbsp;Nov&nbsp;2026</td></tr>
+    <tr><td align="left"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OSINT-Experts-Society/Consensus-OSINT/main/consensus_osint/templates/consensus-wordmark-dark.svg"><img src="https://raw.githubusercontent.com/OSINT-Experts-Society/Consensus-OSINT/main/consensus_osint/templates/consensus-wordmark-light.svg" width="120" alt="Consensus"></picture><br><strong>Combined solution</strong></td><td align="center"><strong>7,782</strong></td><td align="center"><strong>205</strong></td><td align="center"><strong>2</strong></td><td align="center"><strong>Deduplicated</strong><br><sub>default searches</sub></td><td align="center"><strong>Weekly review<br>target</strong></td><td align="center">03&nbsp;Dec&nbsp;2026</td></tr>
     <tr><td align="left"><a href="https://github.com/soxoj/maigret/tree/b6642744988e7e6c2d21f75db60ec3093019ba25">Maigret</a></td><td align="center">5,483</td><td align="center">—</td><td align="center">—</td><td align="center"><strong>40.8%</strong><br><sub>5,482/5,483&nbsp;mapped</sub></td><td align="center">8 update days<br><sub>in the 30-day window</sub></td><td align="center"><a href="https://github.com/soxoj/maigret/commit/ec2d90ce19ffd419a4467997edf6c0e9cdf14e1f">10&nbsp;Oct&nbsp;2026</a></td></tr>
     <tr><td align="left"><a href="https://github.com/kaifcodec/user-scanner/tree/780d077a468035c6afd6b4a0f987317db651528b">User Scanner</a></td><td align="center">2,511</td><td align="center">211</td><td align="center">—</td><td align="center"><strong>68.9%</strong><br><sub>2,575/2,722&nbsp;mapped</sub></td><td align="center">13 update days<br><sub>in the 30-day window</sub></td><td align="center"><a href="https://github.com/kaifcodec/user-scanner/commit/3518f8430219570f2717e305e1787ab34040918e">15&nbsp;Oct&nbsp;2026</a></td></tr>
     <tr><td align="left"><a href="https://github.com/arxhr007/Aliens_eye/tree/b1316648fe0e648469d30512bb0535ebc8c4bbc7">Aliens Eye</a></td><td align="center">840</td><td align="center">—</td><td align="center">—</td><td align="center"><strong>65.4%</strong><br><sub>837/840&nbsp;mapped</sub></td><td align="center">Too few updates</td><td align="center"><a href="https://github.com/arxhr007/Aliens_eye/commit/eb10623492e1e171ff2d7d9cfc043a4a0a0e493a">10&nbsp;Jun&nbsp;2026</a></td></tr>
@@ -151,7 +151,15 @@ Follow a search from query to evidence. Click any image to enlarge. Console scre
   </tr>
 </table>
 
-After a search, choose **Save report**, select a format, then confirm the location. The default **HTML report + graph** saves two files, with a separate link to open each in your browser. All outcomes are saved, including those hidden by display filters.
+After a search, choose **Save report**, select a format, then confirm the location. The default **HTML report + graph** saves two files, with a separate link to open each in your browser. The Osintracker export saves matching evidence. The other menu formats include all outcomes, including those hidden by display filters.
+
+**Import a scan into Osintracker.** Choose **Save report → Osintracker JSON (matches)**. For an earlier Consensus JSON or JSONL scan, run `consensus report scan.json -o case.osintracker.json`. Add `--all` to export every available observation. Open the investigation in Osintracker, deselect any graph item, then use the information panel’s **⋮ → Entities and relationships → Import .json**. Large blue nodes mark search identifiers. Results linked to several identifiers appear toward the center of their group. [Osintracker import guide](https://wiki.osintracker.com/data/import-json)
+
+If Osintracker reports duplicate IDs, check whether the file was already imported, including into another investigation in the same browser profile. For an independent copy, export again from Consensus to generate fresh IDs. Adding both copies to one investigation can place duplicate nodes at the same coordinates. Use the graph’s **Mesh** or **Tree** layout and **Save positions** to keep the new arrangement. Keep the original Consensus export if you need its layout and node sizes. [Osintracker layout guide](https://wiki.osintracker.com/graph/layouts)
+
+For the time of a check, read **Observed** in the relationship comments. When the saved scan has no observation time, Consensus writes **Observed: Not recorded**. Osintracker gives that relationship a creation date when you import it.
+
+To import only part of a graph, keep both endpoints of every selected relationship. If you deselect an entity in the wizard, also deselect its connecting relationships before confirming the import.
 
 ## Install
 

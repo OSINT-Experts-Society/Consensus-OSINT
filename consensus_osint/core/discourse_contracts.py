@@ -53,45 +53,50 @@ def prefer_profile_module(module, site) -> bool:
 
 def profile_outcome(response, query: str) -> tuple[Status, dict, str | None]:
     """Only a matching username or an explicit missing-user payload is definitive."""
-    code = response.status_code
+    from .email_validation import _unique_object
+
+    try:
+        data = response.json(object_pairs_hook=_unique_object)
+    except (ValueError, TypeError):
+        data = None
+    return decoded_profile_outcome(response.status_code, data, query, response.headers)
+
+
+def decoded_profile_outcome(code, data, query, headers):
+    """Evaluate decoded JSON directly, preserving its transport status."""
+    from .provider_contracts import has_service_error
+
     if code == 429:
         return Status.RATE_LIMITED, {}, "Discourse rate limited the request (HTTP 429)"
-    if code in (401, 403, 406, 407, 418, 451) or response.headers.get("cf-mitigated", "").lower() == "challenge":
+    challenged = any(key.lower() == "cf-mitigated" and value.lower() == "challenge"
+                     for key, value in (headers or {}).items())
+    if code in (401, 403, 406, 407, 418, 451) or challenged:
         return Status.BLOCKED, {}, f"Discourse access blocked or challenged (HTTP {code})"
     if code not in (200, 404):
         return (Status.ERROR if code >= 500 else Status.UNKNOWN), {}, f"Discourse HTTP {code}; profile availability is unknown"
-    try:
-        data = response.json()
-    except (ValueError, TypeError):
-        return Status.UNKNOWN, {}, "Discourse response is not valid JSON"
     if not isinstance(data, dict):
         return Status.UNKNOWN, {}, "Discourse response is not an object"
+    if data.get("errors") == []:
+        data = {key: value for key, value in data.items() if key != "errors"}
     user = data.get("user")
     if code == 404:
         errors = data.get("errors", [])
         missing = data.get("error_type") == "not_found"
         if data.get("error_type") is None and isinstance(errors, list):
-            missing = any(isinstance(error, str) and "not be found" in error.casefold() for error in errors)
-        if missing and user is None:
+            missing = any(isinstance(error, str) and "user" in error.lower()
+                          and ("not be found" in error.lower() or "not found" in error.lower())
+                          for error in errors)
+        other = {k: v for k, v in data.items() if k not in ("error_type", "errors")}
+        if missing and user is None and not has_service_error(other):
             return Status.NOT_FOUND, {}, None
         return Status.UNKNOWN, {}, "Discourse 404 response lacks unambiguous missing-user evidence"
-    if data.get("errors") or data.get("error_type"):
+    if has_service_error(data):
         return Status.UNKNOWN, {}, "Discourse response contains an error"
     if not isinstance(user, dict) or not isinstance(user.get("username"), str) or not user["username"]:
         return Status.UNKNOWN, {}, "Discourse response lacks a typed profile username"
-    if user["username"].lower() != query.lower():
+    if has_service_error(user) or user["username"].lower() != query.lower():
         return Status.UNKNOWN, {}, "Returned Discourse username does not match the requested username"
     return Status.FOUND, user, None
-
-
-def decoded_profile_outcome(code, data, query, headers):
-    """Evaluate already-decoded JSON without replaying wire compression headers."""
-    from types import SimpleNamespace
-
-    import httpx
-
-    response = SimpleNamespace(status_code=code, headers=httpx.Headers(headers), json=lambda: data)
-    return profile_outcome(response, query)
 
 
 def _fields(user: dict, style: str, profile_url: str) -> tuple[dict, dict]:
@@ -142,6 +147,8 @@ def lookup(query: str, url: str, profile_url: str, *, style: str, **request_opti
 
     try:
         response = make_request(url, **request_options)
+        if getattr(response, "history", None):
+            return Result.error("Community API redirected the profile request", url=profile_url)
         status, user, reason = profile_outcome(response, query)
         if status is Status.NOT_FOUND:
             return Result.available(url=profile_url)

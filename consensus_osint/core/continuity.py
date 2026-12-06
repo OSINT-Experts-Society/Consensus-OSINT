@@ -7,7 +7,7 @@ import math
 import time
 from datetime import datetime, timezone
 
-from .models import INFO_CATEGORIES, ScanSummary, Status
+from .models import INFO_CATEGORIES, ScanSummary, Status, validate_saved_queries
 from .presentation import enrichment_fields
 
 
@@ -87,7 +87,8 @@ class Continuation:
                         valid_delay = False
                     if not valid_delay:
                         delay = 60
-                    if now < finding.ts + delay:
+                    last_observed = finding.ts if finding.ts is not None else previous.finished
+                    if last_observed is None or now < last_observed + delay:
                         cooling.add((finding.query, finding.query_type, lookup_id(finding)))
                         continue
                 self.retryable.setdefault((finding.query, finding.query_type), set()).add(lookup_id(finding))
@@ -202,6 +203,7 @@ def load_summary(value):
     if any(not isinstance(q, dict) or not isinstance(q.get("query"), str) or not isinstance(q.get("type"), str)
            for q in queries):
         raise ValueError("Invalid saved search identifiers")
+    validate_saved_queries(queries)
     if "changes" in options:
         changes = options["changes"]
         if not isinstance(changes, dict) or not isinstance(changes.get("rows"), list) or not isinstance(changes.get("note"), str):

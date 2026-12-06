@@ -56,7 +56,7 @@ TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 HTML_TEMPLATE = "report.html.j2"
 GENERATOR = f"consensus-osint {__version__}"
 
-FORMATS = ("txt", "md", "html", "csv", "json", "jsonl", "neo4j", "pdf", "xmind", "graph-html")
+FORMATS = ("txt", "md", "html", "csv", "json", "jsonl", "neo4j", "pdf", "xmind", "graph-html", "osintracker")
 
 _FORMAT_ALIASES = {
     "text": "txt",
@@ -1410,6 +1410,8 @@ def infer_format(path: str | Path, fmt: str | None = None) -> str:
         return normalize_format(fmt)
     p = Path(path)
     name = p.name.lower()
+    if name.endswith(".osintracker.json"):
+        return "osintracker"
     if name.endswith(".graph.html"):
         return "graph-html"
     if name.endswith((".neo4j.json", ".graph.json", ".neo4j")):
@@ -1425,6 +1427,9 @@ def infer_format(path: str | Path, fmt: str | None = None) -> str:
 def render(summary: ScanSummary, fmt: str, include_all: bool = False) -> str | bytes:
     """Render ``summary`` in ``fmt``: ``str`` for text formats, ``bytes`` for pdf / xmind."""
     f = normalize_format(fmt)
+    if f == "osintracker":
+        from .osintracker import build_graph
+        return _json_dumps(build_graph(summary, include_all)) + "\n"
     if f == "graph-html":
         from .graph_report import render_graph
         return render_graph(summary, include_all)
@@ -1445,8 +1450,22 @@ def save_report(summary: ScanSummary, path: str | Path, fmt: str | None = None, 
     return p
 
 
+def check_report_destination(path: Path) -> None:
+    """Managed snapshots and their history labels must remain readable by their stores."""
+    if not re.fullmatch(r"[0-9a-f]{32}\.(json|meta)", path.name, re.I) or not path.exists():
+        return
+    from .sitesdb import user_config_dir
+
+    root = user_config_dir()
+    folder = path.parent.resolve()
+    if folder == (root / "history").resolve() or (
+            path.suffix.lower() == ".json" and folder == (root / "investigations").resolve()):
+        raise ValueError("Choose a different export filename to keep the local history or investigation record.")
+
+
 def _write_report(p: Path, data: str | bytes) -> None:
     """Keep an existing report intact if writing or replacement fails."""
+    check_report_destination(p)
     p.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

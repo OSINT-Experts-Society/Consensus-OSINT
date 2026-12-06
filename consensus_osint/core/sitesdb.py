@@ -22,6 +22,7 @@ from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import urlsplit
 
+from .catalogue_holds import UNAVAILABLE_PROFILE_IDS
 from .request_templates import (
     content_type,
     graphql_url,
@@ -37,6 +38,20 @@ DEFAULT_FILES = [DATA_DIR / "sites.json", DATA_DIR / "sites_wmn.json", DATA_DIR 
 
 # Reviewed request contracts; overrides cannot make these ambiguous probes valid.
 _AUDIT_RESTRICTIONS = MappingProxyType({
+    "cyclowiki-org": 'Unavailable in this release.',
+    "forum-onlinesoccermanager-nl": 'Unavailable in this release.',
+    "forum-wowcircle-com": 'Unavailable in this release.',
+    "intake-catalogue-amenzb-moe": 'Unavailable in this release.',
+    "intake-catalogue-loshadiya-ru": 'Unavailable in this release.',
+    "intake-catalogue-nastava-mas-bg-ac-rs": 'Unavailable in this release.',
+    "intake-catalogue-ninjabet-nodebb-com": 'Unavailable in this release.',
+    "intake-catalogue-tchumim-com": 'Unavailable in this release.',
+    "itfy": 'Unavailable in this release.',
+    "russianfi": 'Unavailable in this release.',
+    "weekly-maigret-git-naqerl-com-5a6178c6": 'Unavailable in this release.',
+    "weekly-maigret-git-puscii-nl-1e784c04": 'Unavailable in this release.',
+    "weekly-maigret-gitea-s1f-ren-31777d39": 'Unavailable in this release.',
+    "wow-circle": 'Unavailable in this release.',
     "girlspacks-com": 'Unavailable in this release.',
     "community-discourse-forum-hhf-technology": 'Unavailable in this release.',
     "motorka": 'Unavailable in this release.',
@@ -123,6 +138,18 @@ _AUDIT_RESTRICTIONS = MappingProxyType({
     "modrinth": 'Unavailable in this release.',
 
     "91wan": 'Unavailable in this release.',
+    "360": 'Unavailable in this release.',
+    "site-51taonan-com": 'Unavailable in this release.',
+    "site-caissa-com-cn": 'Unavailable in this release.',
+    "site-elong-com": 'Unavailable in this release.',
+    "site-guokr-com": 'Unavailable in this release.',
+    "site-zhuna-cn": 'Unavailable in this release.',
+    "lightstalking-com": 'Unavailable in this release.',
+    "cent-beta-cent-co": 'Unavailable in this release.',
+    "cent": 'Unavailable in this release.',
+    "ngl-link": 'Unavailable in this release.',
+    "promptbase": 'Unavailable in this release.',
+    "site-kuxun-cn": 'Unavailable in this release.',
     "site-zol-com-cn": 'Unavailable in this release.',
     "site-365car-com-cn": 'Unavailable in this release.',
     "site-dangdang-com": 'Unavailable in this release.',
@@ -528,6 +555,8 @@ class Site:
     # ------------------------------------------------------------------ helpers
     @property
     def audit_disabled_reason(self) -> str | None:
+        if self.id in UNAVAILABLE_PROFILE_IDS:
+            return "Unavailable in this release."
         if reason := _AUDIT_RESTRICTIONS.get(self.id):
             return reason
         markers = [marker for key in ("found_strings", "missing_strings")

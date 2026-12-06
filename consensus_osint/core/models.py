@@ -88,6 +88,22 @@ class QueryType(str, Enum):
         return (value.strip(), kind.value) if kind else (text.strip(), None)
 
 
+def validate_saved_queries(queries: list) -> None:
+    """Accept current and legacy identifier records without turning other metadata into identifiers."""
+    for number, item in enumerate(queries, 1):
+        query, kinds = item, ()
+        if isinstance(item, dict):
+            query = item.get("query")
+            kinds = (item.get("query_type"), item.get("type"))
+        elif isinstance(item, list) and item:
+            query = item[0]
+            kinds = item[1:2]
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError(f"saved query {number}: expected a nonblank identifier string")
+        if any(kind is not None and not isinstance(kind, str) for kind in kinds):
+            raise ValueError(f"saved query {number}: expected a string or null for the identifier type")
+
+
 @dataclass
 class Finding:
     """One normalised check result."""
@@ -111,7 +127,7 @@ class Finding:
     nsfw: bool = False
     depth: int = 0                       # recursion depth at which the finding was produced
     parent: str | None = None         # query that led to this one (recursion)
-    ts: float = field(default_factory=time.time)
+    ts: float | None = field(default_factory=time.time)
     negative_verification: dict | None = None
 
     # ------------------------------------------------------------------ helpers
@@ -154,6 +170,8 @@ class Finding:
         from .provenance import repository_coverage
 
         result = as_json_safe(self)
+        if self.ts is None:
+            result.pop("ts", None)
         if self.negative_verification is None:
             result.pop("negative_verification", None)
         else:
@@ -222,6 +240,7 @@ class Finding:
             d["extra"] = {} if d.get("extra") is None else {"data": d["extra"]}
         if not isinstance(d.get("tags"), list):
             d["tags"] = [] if d.get("tags") is None else [str(d["tags"])]
+        d.setdefault("ts", None)  # Saved rows without observation time must stay undated.
         return cls(**d)
 
     # convenience constructors -------------------------------------------------

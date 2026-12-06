@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from .install_manager import atomic_json
-from .models import Finding, ScanSummary
+from .models import Finding, ScanSummary, validate_saved_queries
 
 MAX_BYTES = 32 * 1024 * 1024
 KEEP = 10
@@ -76,6 +76,7 @@ class SearchHistory:
         for name, expected in (("queries", list), ("options", dict)):
             if name in value and not isinstance(value[name], expected):
                 raise ValueError(f"Invalid saved search {name}")
+        validate_saved_queries(value.get("queries", []))
         for name in ("started", "finished"):
             number = value.get(name)
             if number is None and (name == "finished" or name not in value):

@@ -31,6 +31,10 @@ def duolingo_profile(data, query, *, kind="email"):
     elif kind != "email" or "email" in user and (_text(user["email"]) or "").casefold() != query.strip().casefold():
         return Status.UNKNOWN, {}, unknown
     extra = {"username": username}
+    if kind == "email" and _text(user.get("email")):
+        # The equality check above validated the echo. Keep the binding without
+        # copying an email address into profile metadata.
+        extra["_email_query_matched"] = True
     for key in ("name", "bio"):
         if _text(user.get(key)):
             extra[key] = user[key].strip()

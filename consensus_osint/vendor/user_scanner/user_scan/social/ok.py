@@ -1,9 +1,13 @@
-import re
+from urllib.parse import quote
+
+from consensus_osint.core.models import Status
+from consensus_osint.core.profile_metadata_rules import outcome
 from consensus_osint.vendor.user_scanner.core.helpers import get_random_user_agent
 from consensus_osint.vendor.user_scanner.core.orchestrator import Result, make_request
 
 def validate_ok(user: str) -> Result:
-    url = f"https://ok.ru/{user}"
+    encoded_user = quote(user, safe="")
+    url = f"https://ok.ru/{encoded_user}"
     
     headers = {
         "User-Agent": get_random_user_agent(),
@@ -12,26 +16,13 @@ def validate_ok(user: str) -> Result:
     }
     
     try:
-        response = make_request(url, headers=headers, follow_redirects=True)
-        html = response.text
-        
-        if response.status_code == 404 or "Этой страницы нет на OK.RU" in html or "This page does not exist on OK.RU" in html:
+        response = make_request(url, headers=headers, follow_redirects=False)
+        status, fields, reason = outcome("ok", response.status_code, response.text, user, response.headers)
+        if status is Status.NOT_FOUND:
             return Result.available(url=url)
-            
-        if response.status_code == 200:
-            extra = {}
-
-            match = re.search(r'path:"/(?:profile/)?.+?",state:".+?friendId=(\d+?)"', html)
-            if match:
-                extra["ok_id"] = match.group(1)
-            else:
-                match2 = re.search(r'friendId=(\d+)', html)
-                if match2:
-                    extra["ok_id"] = match2.group(1)
-                    
-            return Result.taken(extra=extra, url=url)
-            
-        return Result.error(f"Unexpected status: {response.status_code}", url=url)
+        if status is Status.FOUND:
+            return Result.taken(extra=fields, url=url)
+        return Result.error(reason, url=url)
         
     except Exception as e:
         return Result.error(e, url=url)

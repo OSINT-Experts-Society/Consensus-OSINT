@@ -355,7 +355,7 @@ class Session:
             return
         if len(arguments) > 1:
             raise ValueError('Use save "path to report.html": one file name, in quotes if it contains spaces. '
-                             "Every outcome is always saved here, so options such as -a are not needed.")
+                             "Options such as -a are not needed. Choose the format by its extension.")
         from .session_info import SessionInfo
 
         info = self.printer.terminal_ui.info if self.printer.terminal_ui else SessionInfo.current()
@@ -364,10 +364,11 @@ class Session:
             formats = [("HTML report + graph", ".html"), ("JSON (reusable results)", ".json"),
                        ("CSV spreadsheet", ".csv"), ("PDF", ".pdf"), ("Plain text", ".txt"),
                        ("Markdown", ".md"), ("Interactive graph only", ".graph.html"),
-                       ("JSON lines", ".jsonl"), ("Neo4j graph", ".neo4j.json"), ("XMind", ".xmind")]
+                       ("JSON lines", ".jsonl"), ("Neo4j graph", ".neo4j.json"), ("XMind", ".xmind"),
+                       ("Osintracker JSON (matches)", ".osintracker.json")]
             self.printer.summary_table([["Choose", "Export format"],
                                         *[[str(i), label] for i, (label, _) in enumerate(formats, 1)]], "Save results")
-            self.printer.message("Every outcome is saved, including results hidden by display filters. 0 / Esc cancels.")
+            self.printer.message("Osintracker exports matches. Other formats save every outcome, including hidden results. 0 / Esc cancels.")
             self.printer.message("HTML + graph creates two files. Ctrl+C cancels saving.", "dim")
             while True:
                 choice = self.back_prompt("Export format [1; Enter = HTML + graph]: ", zero=True, escape_value="0").strip()
@@ -394,14 +395,34 @@ class Session:
 
         if Path(path).expanduser().is_dir():
             raise ValueError(f"{path} is a folder: add a file name, for example {Path(path) / 'report.html'}")
-        if not arguments and infer_format(path) != infer_format("report" + extension):
+        implied = infer_format(path)
+        fmt = implied if arguments else infer_format("report" + extension)
+        if implied != fmt and (fmt, implied) != ("osintracker", "json"):
             raise ValueError("The filename extension does not match your chosen format. Choose Save again or use save PATH explicitly.")
+        derived = fmt == "osintracker"
+        destination = Path(path).expanduser()
+        if self._saved_summary is self.latest and (self._saved_record or derived) and destination.exists():
+            if self._saved_record:
+                from .investigations import Investigations
+                from .search_history import SearchHistory
+
+                kind, key = self._saved_record
+                store = SearchHistory() if kind == "history" else Investigations()
+                previous = store.path(key)
+            else:
+                previous = Path(self._saved_location)
+            if previous.exists() and previous.samefile(destination):
+                raise ValueError("Choose a different export filename to keep your saved results.")
         if self.printer.terminal_ui:
             self.printer.terminal_ui.update("Saving report")
-        saved = save_report(self.latest, Path(path).expanduser(), include_all=True)
-        self.mark_saved(self.latest, saved)
+        saved = save_report(self.latest, destination, fmt, include_all=not derived)
+        if derived:
+            from .osintracker import import_hint
+            self.printer.message(import_hint(False))
+        else:
+            self.mark_saved(self.latest, saved)
         graph = None
-        if infer_format(saved) == "html":
+        if fmt == "html":
             try:
                 graph = save_report(self.latest, saved.with_name(saved.stem + ".graph.html"), include_all=True)
             except (OSError, ValueError) as exc:
