@@ -314,7 +314,23 @@ def generic_validate(
 
     try:
         response = make_request(url, **kwargs)
+        from consensus_osint.core.community_profiles import native_request_identity, outcome
+        from consensus_osint.core.models import Status
+
+        identity = native_request_identity(url, kwargs)
+        expected = None
+        if identity:
+            contract, query = identity
+            if getattr(response, "history", None):
+                return Result.error("Community API redirected the profile request", url=display_url)
+            status, _, reason = outcome(contract, response.status_code, response.text, query,
+                                        response.headers, display_url)
+            if not status.is_definitive:
+                return Result.error(reason or "No unambiguous community profile evidence", url=display_url)
+            expected = "TAKEN" if status is Status.FOUND else "AVAILABLE"
         result = func(response)
+        if expected and result.status.name != expected:
+            return Result.error("Inconsistent community profile evidence", url=display_url)
         # Update the result with the chosen display url
         return result.update(url=display_url)
     except Exception as e:

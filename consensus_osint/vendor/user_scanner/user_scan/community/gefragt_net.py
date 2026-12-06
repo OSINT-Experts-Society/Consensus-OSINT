@@ -1,10 +1,11 @@
 import re
 import urllib.parse
+from bs4 import BeautifulSoup
 from consensus_osint.vendor.user_scanner.core.helpers import get_random_user_agent
 from consensus_osint.vendor.user_scanner.core.orchestrator import Result, generic_validate
 
 def validate_gefragt_net(user: str) -> Result:
-    encoded_user = urllib.parse.quote(user)
+    encoded_user = urllib.parse.quote(user, safe="")
     url = f"https://gefragt.net/user/{encoded_user}"
     show_url = f"https://gefragt.net/user/{encoded_user}"
 
@@ -19,7 +20,6 @@ def validate_gefragt_net(user: str) -> Result:
 
         if response.status_code == 200:
             text = response.text
-            user_lower = user.lower()
             text_lower = text.lower()
 
             # Check for soft 404 or not-found text
@@ -35,8 +35,18 @@ def validate_gefragt_net(user: str) -> Result:
             if any(marker in text_lower for marker in not_found_markers):
                 return Result.available(url=show_url)
 
-            # Strict verification of user presence in 200 response
-            if user_lower in text_lower:
+            page = BeautifulSoup(text, "html.parser")
+            identities = []
+            activity = page.select_one("span#activity")
+            if activity:
+                heading = activity.get_text(" ", strip=True)
+                match = re.fullmatch(r"Aktivit[äa]t von\s+(.+)", heading, re.IGNORECASE)
+                if match:
+                    identities.append(match.group(1))
+            banner = page.select_one("h3.qa-upb-username")
+            if banner and page.select_one(".qa-part-form-activity"):
+                identities.append(banner.get_text(" ", strip=True))
+            if identities and all(name.casefold() == user.casefold() for name in identities):
                 extra: dict[str, str] = {}
                 media: dict[str, str] = {}
 
@@ -62,4 +72,4 @@ def validate_gefragt_net(user: str) -> Result:
 
         return Result.error(f"Unexpected status code: {response.status_code}")
 
-    return generic_validate(url, process, headers=headers, show_url=show_url, follow_redirects=True)
+    return generic_validate(url, process, headers=headers, show_url=show_url, follow_redirects=False)

@@ -2068,7 +2068,7 @@
   },
   "user_scan/community/gefragt_net.py": {
    "sha256": [
-    "db459cec3c18b4bb38e731d8c04d6746fc4d36c8fc03dc4349e9c72acd28e592"
+    "5c11e3750ae29fb36d26b6c3a0ddb24ff2b7fa9c5ad7b7805768226f44734120"
    ],
    "url_main": "https://gefragt.net/user/{username}"
   },
@@ -9226,7 +9226,7 @@
   },
   "user_scan/shopping/tindie.py": {
    "sha256": [
-    "9c1c59a71d9bb7685cd482aff3b4ceaadfa151fd8df36700ae5a666cdd6b39f4"
+    "0f4a6c77c8ec88d464dbe41173108c362464ede715935dda005828cfe5e2a76d"
    ],
    "url_main": "https://www.tindie.com/accounts/signup/"
   },

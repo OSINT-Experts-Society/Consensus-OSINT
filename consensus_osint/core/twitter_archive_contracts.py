@@ -18,6 +18,34 @@ def request_url(query, tweets):
     return "https://archive.org/wayback/available?" + urlencode({"url": target(query, tweets)})
 
 
+def snapshot_url(raw, stamp, query, tweets):
+    """Return the dated Wayback page when its archived URL matches this lookup."""
+    if not isinstance(stamp, str) or re.fullmatch(r"[0-9]{14}", stamp) is None:
+        return None
+    if not isinstance(raw, str) or any(ord(c) <= 32 or ord(c) == 127 or c == "\\" for c in raw):
+        return None
+    try:
+        datetime.strptime(stamp, "%Y%m%d%H%M%S")
+        parsed = urlsplit(raw)
+        prefix = "/web/" + stamp + "/"
+        if (parsed.scheme not in ("http", "https") or parsed.netloc != "web.archive.org"
+                or parsed.query or parsed.fragment or not parsed.path.startswith(prefix)):
+            return None
+        original = urlsplit(parsed.path[len(prefix):])
+    except ValueError:
+        return None
+    if original.scheme not in ("http", "https") or original.netloc not in ("twitter.com", "www.twitter.com"):
+        return None
+    path = unquote(original.path).rstrip("/")
+    expected = "/" + query
+    if tweets:
+        if re.fullmatch(re.escape(expected) + r"/status/[1-9][0-9]*", path, re.IGNORECASE) is None:
+            return None
+    elif path.casefold() != expected.casefold():
+        return None
+    return "https://web.archive.org" + parsed.path
+
+
 def outcome(code, text, query, headers, tweets):
     issue, reason = http_issue(code, headers, text)
     if issue is not None:
@@ -39,27 +67,10 @@ def outcome(code, text, query, headers, tweets):
         if closest.get("available") is not True or closest.get("status") != "200":
             raise ValueError
         stamp, raw = closest["timestamp"], closest["url"]
-        if not isinstance(stamp, str) or re.fullmatch(r"[0-9]{14}", stamp) is None:
+        url = snapshot_url(raw, stamp, query, tweets)
+        if not url:
             raise ValueError
-        datetime.strptime(stamp, "%Y%m%d%H%M%S")
-        if not isinstance(raw, str) or any(ord(c) <= 32 or ord(c) == 127 or c == "\\" for c in raw):
-            raise ValueError
-        parsed = urlsplit(raw)
-        prefix = "/web/" + stamp + "/"
-        if (parsed.scheme not in ("http", "https") or parsed.netloc != "web.archive.org"
-                or parsed.query or parsed.fragment or not parsed.path.startswith(prefix)):
-            raise ValueError
-        original = urlsplit(parsed.path[len(prefix):])
-        if original.scheme not in ("http", "https") or original.netloc not in ("twitter.com", "www.twitter.com"):
-            raise ValueError
-        path = unquote(original.path).rstrip("/")
-        expected = "/" + query
-        if tweets:
-            if re.fullmatch(re.escape(expected) + r"/status/[1-9][0-9]*", path, re.IGNORECASE) is None:
-                raise ValueError
-        elif path.casefold() != expected.casefold():
-            raise ValueError
-        fields = {"snapshot_url": "https://web.archive.org" + parsed.path, "timestamp": stamp,
+        fields = {"snapshot_url": url, "timestamp": stamp,
                   "scope": "Archived URL availability; not proof of account existence, current activity or ownership"}
         return Status.FOUND, fields, None
     except (KeyError, TypeError, ValueError):
