@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "consensus-osint"
 version = "0.4.14"
-description = "Expert-maintained username, email and phone intelligence with 9,700+ lookup checks from 19 open-source projects."
+description = "Expert-maintained username, email and phone intelligence with 12,600+ lookup checks from 19 open-source projects."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
@@ -19,7 +19,7 @@ classifiers = [
 ]
 # Lean core: no native build toolchain required on supported wheel platforms, no telemetry.
 # Managed interactive installations check and install releases in the background.
-# The default install scans the 5,700+ site database, does e-mail and phone analysis,
+# The default install scans the 11,000+ site database, does e-mail and phone analysis,
 # keyless breach / Gravatar checks, and every report format except PDF.
 dependencies = [
   "certifi>=2026.10.23",          # current CA removals for HTTP/curl transports
