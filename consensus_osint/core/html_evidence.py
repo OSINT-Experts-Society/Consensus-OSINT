@@ -31,6 +31,111 @@ def mentions_query(text: str, query: str) -> bool:
     return unicodedata.normalize("NFC", needle) in decoded
 
 
+_NON_PROFILE = {"template", "script", "style", "noscript", "nav", "form", "aside", "footer"}
+_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+              "param", "source", "track", "wbr"}
+
+
+class _ProfileIdentity(HTMLParser):
+    """Keep headings and ownership metadata; scan the full page for contradictory declarations."""
+
+    def __init__(self, query):
+        super().__init__(convert_charrefs=True)
+        self.name = unicodedata.normalize("NFC", query).casefold()
+        handle = re.escape(self.name)
+        self.identity_label = re.compile(
+            rf"(?:@?{handle}(?:['’]s (?:profile|page|account)| on [^|]+)?|"
+            rf"[^()@]+\(\s*@{handle}\s*\)|"
+            rf"(?:profile (?:of|for)|(?:profile|member|username|user)\s*:)\s*@?{handle}|"
+            # Forum software titles its profile pages "<name>'s profile" or
+            # "Profile of <name>" in the board language; a board name may follow.
+            rf"{handle}的(?:个人资料|個人資料|空间|空間)(?:[\s_\-].*)?|"
+            rf"(?:профиль пользователя|perfil de|profilo di|profil de|profil von)\s+@?{handle})")
+        self.declared = None
+        self.has_label = self.named = False
+        self.heading = self.excluded = ""
+        self.excluded_depth = 0
+        self.parts = []
+        self.sole_text = ""
+
+    def label(self, value):
+        value = unicodedata.normalize("NFC", value).strip().casefold()
+        if not value:
+            return
+        self.has_label = True
+        # Site titles often append their brand. A person's name somewhere in
+        # an article headline or search title does not identify the page owner.
+        label = re.split(r"\s+[-–—]\s+|\s*[•|]\s*", value, maxsplit=1)[0]
+        if (label not in {"home", "welcome", "members only", "sign in", "log in", "profile"}
+                and not re.search(r"\b(?:search results?|sign in|log in|access denied)\b", value)
+                and self.identity_label.fullmatch(label)):
+            self.named = True
+
+    def handle_starttag(self, tag, attrs):
+        if self.excluded_depth:
+            self.excluded_depth += tag == self.excluded
+            return
+        attributes = dict(attrs)
+        if (tag in _NON_PROFILE or "hidden" in attributes or "inert" in attributes
+                or (attributes.get("aria-hidden") or "").lower() == "true"
+                or (attributes.get("role") or "").lower() in {"navigation", "search"}
+                or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", attributes.get("style") or "", re.I)):
+            if tag not in _VOID_TAGS:
+                self.excluded, self.excluded_depth = tag, 1
+            return
+        if tag in {"title", "h1"}:
+            self.heading, self.parts = tag, []
+        elif tag == "meta":
+            kinds = {(value or "").lower() for key, value in attrs if key in {"property", "name"}}
+            values = [value or "" for key, value in attrs if key == "content"]
+            if "profile:username" in kinds:
+                valid = (len(kinds) == len(values) == 1 and
+                         unicodedata.normalize("NFC", values[0]).strip().casefold() in (self.name, "@" + self.name))
+                self.declared = self.declared is not False and valid
+            elif kinds & {"og:title", "twitter:title"} and len(values) == 1:
+                self.label(values[0])
+
+    def handle_startendtag(self, tag, attrs):
+        # HTML ignores a trailing slash on non-void elements, including templates.
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if self.excluded_depth:
+            if tag == self.excluded:
+                self.excluded_depth -= 1
+            return
+        if self.heading == tag:
+            self.label(" ".join(self.parts))
+            self.heading, self.parts = "", []
+
+    def handle_data(self, data):
+        if self.excluded_depth or not (value := data.strip()):
+            return
+        if self.heading:
+            self.parts.append(value)
+        if self.sole_text is not None:
+            value = unicodedata.normalize("NFC", value).casefold()
+            value = (self.sole_text + " " + value).strip()
+            self.sole_text = value if len(value) <= len(self.name) + 1 else None
+
+
+def profile_names_query(text: str, query: str) -> bool:
+    """Whether the page identifies the queried handle independently of navigation or a request echo."""
+    if not query or not mentions_query(text, query):
+        return False
+    page = _ProfileIdentity(query)
+    try:
+        page.feed(text)
+        page.close()
+    except (ValueError, AssertionError):
+        return False
+    if page.declared is not None:
+        return page.declared
+    if not page.has_label and page.sole_text in (page.name, "@" + page.name):
+        page.label(page.sole_text)
+    return page.named
+
+
 def mask_comments(text: str) -> str:
     if "<!--" not in text:
         return text

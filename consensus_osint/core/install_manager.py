@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 PACKAGE = "consensus-osint"
 METADATA_URL = f"https://pypi.org/pypi/{PACKAGE}/json"
 MAX_METADATA = 2 * 1024 * 1024
+MAX_RELEASE_NOTES = 1024 * 1024
 MAX_WHEEL = 128 * 1024 * 1024
 EXTRAS = ["modules", "pdf"]
 VALIDATION_TIMEOUT = 30
@@ -104,7 +105,7 @@ def release_summary(wheel, previous, version):
     try:
         with zipfile.ZipFile(wheel) as archive:
             entry = archive.getinfo("consensus_osint/data/release_notes.json")
-            if entry.file_size > 256 * 1024:
+            if entry.file_size > MAX_RELEASE_NOTES:
                 return None
             notes = json.loads(archive.read(entry))
         if notes["schema"] != 1 or not isinstance(notes["releases"], list):
