@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 
+from .http import response_from_text
 from .mailbox_contracts import http_issue
 from .models import Status
 from .provider_contracts import has_service_error
@@ -208,252 +209,188 @@ def outcome(kind, code, text, query, headers):
     if issue is not None:
         return issue, {}, note
     if kind in ("xnxx-porn-maker", "xnxx-pornstars", "xnxx-xnxx-com"):
-        import httpx
-
         from .xnxx_contracts import public_profile
-        parsed = public_profile(httpx.Response(code, text=text, headers=headers), query)
+        parsed = public_profile(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("youporn-pornstars", "youporn-channels"):
-        import httpx
-
         from .youporn_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query,
+        parsed = result(response_from_text(code, text=text, headers=headers), query,
                         "pornstar" if kind == "youporn-pornstars" else "channel")
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.is_found() else Status.UNKNOWN), fields, parsed.reason
     if kind in ("xvideos", "xvideos-pornstars", "xvideos-users-channels", "xvideosmodels", "xvideos-red"):
-        import httpx
-
         from .xvideos_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query, "profile" if kind == "xvideos" else kind)
+        parsed = result(response_from_text(code, text=text, headers=headers), query, "profile" if kind == "xvideos" else kind)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "spankbang":
-        import httpx
-
         from .spankbang_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "erome":
-        import httpx
-
         from .erome_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "e621":
-        import httpx
-
         from .e621_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "adultism":
-        import httpx
-
         from .adultism_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "bdsmlr":
-        import httpx
-
         from .bdsmlr_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind in ("tiktok", "tiktok-tiktok-com"):
-        import httpx
-
         from .tiktok_contracts import oembed
-        parsed = oembed(httpx.Response(code, text=text, headers=headers), query)
+        parsed = oembed(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "youtube":
-        import httpx
-
         from .youtube_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "x":
-        import httpx
-
         from .x_contracts import availability
-        parsed = availability(httpx.Response(code, text=text, headers=headers), query)
+        parsed = availability(response_from_text(code, text=text, headers=headers), query)
         state = {"TAKEN": Status.FOUND, "AVAILABLE": Status.NOT_FOUND}.get(parsed.status.name, Status.UNKNOWN)
         return state, dict(parsed.extra), parsed.reason
     if kind == "tumblr-tumblr-com":
-        import httpx
-
         from .tumblr_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "bitchute":
-        import httpx
-
         from .bitchute_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "tenor":
-        import httpx
-
         from .tenor_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "livejournal":
-        import httpx
-
         from .livejournal_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "pr0gramm":
-        import httpx
-
         from .pr0gramm_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "fotka-fotka-com":
-        import httpx
-
         from .fotka_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "sports-tracker":
-        import httpx
-
         from .sportstracker_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "gravatar-gravatar-com":
-        import httpx
-
         from .gravatar_username_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("giphy", "giphy-channel"):
-        import httpx
-
         from .giphy_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("discord", "discord-invite"):
-        import httpx
-
         from .discord_contracts import availability, invite
-        parsed = (availability if kind == "discord" else invite)(httpx.Response(code, text=text, headers=headers), query)
+        parsed = (availability if kind == "discord" else invite)(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.NOT_FOUND if parsed.status.name == "AVAILABLE" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind in ("medium", "medium-medium-com"):
-        import httpx
-
         from .medium_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query, "feed" if kind == "medium" else "html_about")
+        parsed = result(response_from_text(code, text=text, headers=headers), query, "feed" if kind == "medium" else "html_about")
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "kick":
-        import httpx
-
         from .kick_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.NOT_FOUND if parsed.status.name == "AVAILABLE" else Status.UNKNOWN), fields, parsed.reason
     if kind == "monkeytype":
-        import httpx
-
         from .monkeytype_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "warframe-market":
-        import httpx
-
         from .warframe_market_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "d3ru":
-        import httpx
-
         from .d3_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "academia":
-        import httpx
-
         from .academia_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query, base_url="https://academia.edu")
+        parsed = result(response_from_text(code, text=text, headers=headers), query, base_url="https://academia.edu")
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("quora", "quora-com"):
-        import httpx
-
         from .quora_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "myminifactory":
-        import httpx
-
         from .myminifactory_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "unsplash":
-        import httpx
-
         from .unsplash_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "35photo":
-        import httpx
-
         from .photo35_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "flickr-albums":
-        import httpx
-
         from .flickr_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.status.name == "TAKEN":
             fields["scope"] = "Matching Flickr owner on albums page; not proof of public albums"
@@ -461,246 +398,188 @@ def outcome(kind, code, text, query, headers):
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "picsart":
-        import httpx
-
         from .picsart_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("fansly", "fansly-fansly-com"):
-        import httpx
-
         from .fansly_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.NOT_FOUND if parsed.status.name == "AVAILABLE" else Status.UNKNOWN), fields, parsed.reason
     if kind == "bio-site":
-        import httpx
-
         from .bio_site_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "linktree":
-        import httpx
-
         from .linktree_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "boosty":
-        import httpx
-
         from .boosty_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "lnk-bio":
-        import httpx
-
         from .lnkbio_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "solo-to":
-        import httpx
-
         from .solo_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "taplink":
-        import httpx
-
         from .taplink_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "bandlab-bandlab-com":
-        import httpx
-
         from .bandlab_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "mixcloud":
-        import httpx
-
         from .mixcloud_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "clubhouse":
-        import httpx
-
         from .clubhouse_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "aparat":
-        import httpx
-
         from .aparat_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "vinted":
-        import httpx
-
         from .vinted_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query, "https://www.vinted.com")
+        parsed = result(response_from_text(code, text=text, headers=headers), query, "https://www.vinted.com")
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "themeforest":
-        import httpx
-
         from .themeforest_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "pastebin":
-        import httpx
-
         from .pastebin_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "omg-lol":
-        import httpx
-
         from .omglol_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "freelancer":
-        import httpx
-
         from .freelancer_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind == "stats-fm":
-        import httpx
-
         from .statsfm_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "twitch":
-        import httpx
-
         from .twitchtracker_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "vimeo":
-        import httpx
-
         from .vimeo_contracts import page_result as result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "substack-substack-com":
-        import httpx
-
         from .substack_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "substack":
-        import httpx
-
         from .substack_contracts import publication_result as result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "etoro":
-        import httpx
-
         from .etoro_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "fragment":
-        import httpx
-
         from .fragment_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind in ("cropty", "destream"):
-        import httpx
-
         from .finance_user_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), kind, query)
+        parsed = result(response_from_text(code, text=text, headers=headers), kind, query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("donatello", "ko-fi"):
-        import httpx
-
         from .donation_page_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), "kofi" if kind == "ko-fi" else kind, query)
+        parsed = result(response_from_text(code, text=text, headers=headers), "kofi" if kind == "ko-fi" else kind, query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind == "microsoft-learn":
-        import httpx
-
         from .microsoft_learn_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), dict(parsed.extra), parsed.reason
     if kind in ("sourceforge", "sourceforge-sourceforge-net"):
-        import httpx
-
         from .sourceforge_contracts import fields, profile
-        data, reason = profile(httpx.Response(code, text=text, headers=headers), query)
+        data, reason = profile(response_from_text(code, text=text, headers=headers), query)
         if data is None:
             return Status.UNKNOWN, {}, reason
         return Status.FOUND, fields(data), None
     if kind == "npm":
-        import httpx
-
         from .npm_scope_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query)
+        parsed = result(response_from_text(code, text=text, headers=headers), query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
@@ -726,10 +605,8 @@ def outcome(kind, code, text, query, headers):
             return Status.FOUND, fields, None
         return unknown
     if kind in ("devpost-com", "hackerone-com"):
-        import httpx
-
         from .developer_page_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers),
+        parsed = result(response_from_text(code, text=text, headers=headers),
                         "devpost" if kind == "devpost-com" else "hackerone", query)
         fields = dict(parsed.extra)
         if parsed.media:
@@ -754,20 +631,16 @@ def outcome(kind, code, text, query, headers):
             return unknown
         return Status.FOUND, {"username": record["username"]}, None
     if kind in ("bugcrowd-bugcrowd-com", "hackerrank-hackerrank-com"):
-        import httpx
-
         from .developer_user_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers),
+        parsed = result(response_from_text(code, text=text, headers=headers),
                         "hackerrank" if kind == "hackerrank-hackerrank-com" else "bugcrowd", query)
         fields = dict(parsed.extra)
         if parsed.media:
             fields["media"] = parsed.media
         return (Status.FOUND if parsed.status.name == "TAKEN" else Status.UNKNOWN), fields, parsed.reason
     if kind in ("codeforces", "leetcode-leetcode-com"):
-        import httpx
-
         from .coding_user_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers),
+        parsed = result(response_from_text(code, text=text, headers=headers),
                         "leetcode" if kind == "leetcode-leetcode-com" else kind, query)
         state = {"TAKEN": Status.FOUND, "AVAILABLE": Status.NOT_FOUND}.get(parsed.status.name, Status.UNKNOWN)
         fields = dict(parsed.extra)
@@ -801,17 +674,13 @@ def outcome(kind, code, text, query, headers):
         return Status.FOUND, {"scope": "Public Gists returned for this username; not ownership proof",
                               "public_gists_on_page": len(rows), "owner_id": next(iter(owner_ids))}, None
     if kind == "wikipedia-en-wikipedia-org":
-        import httpx
-
         from .wiki_user_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), query, "wikipedia")
+        parsed = result(response_from_text(code, text=text, headers=headers), query, "wikipedia")
         state = {"TAKEN": Status.FOUND, "AVAILABLE": Status.NOT_FOUND}.get(parsed.status.name, Status.UNKNOWN)
         return state, parsed.extra, parsed.reason
     if kind in ("codewars", "chess-com"):
-        import httpx
-
         from .named_user_contracts import result
-        parsed = result(httpx.Response(code, text=text, headers=headers), "chess_com" if kind == "chess-com" else kind, query)
+        parsed = result(response_from_text(code, text=text, headers=headers), "chess_com" if kind == "chess-com" else kind, query)
         state = {"TAKEN": Status.FOUND, "AVAILABLE": Status.NOT_FOUND}.get(parsed.status.name, Status.UNKNOWN)
         fields = dict(parsed.extra)
         if parsed.media:

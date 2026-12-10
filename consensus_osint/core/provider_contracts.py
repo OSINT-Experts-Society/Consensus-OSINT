@@ -6,7 +6,8 @@ def has_service_error(data: dict) -> bool:
     """Explicit errors take precedence over otherwise successful lookup fields."""
     keys = ("error", "Error", "errors", "errorCode", "error_code", "error_type", "error_message", "errorMessage",
             "challenge", "checkpoint_url")
-    if any(key in data and data[key] is not None and data[key] is not False and data[key] != "" for key in keys):
+    if any(key in data and data[key] is not None and data[key] is not False
+           and data[key] != "" and data[key] != [] and data[key] != {} for key in keys):
         return True
     status = data.get("status")
     return (data.get("success") is False or data.get("ok") is False or status is False

@@ -267,7 +267,7 @@ def finding_service_key(finding, *, fallback: str) -> str | None:
     return fallback
 
 
-def dedupe_modules(modules: list) -> tuple:
+def dedupe_modules(modules: list, *, ctx: Context | None = None) -> tuple:
     """Keep one module per (kind, service) so a scan never asks a service twice.
 
     Two vendored families frequently carry the same check - numint's phone probes
@@ -277,8 +277,26 @@ def dedupe_modules(modules: list) -> tuple:
     declare a service URL cannot be grouped and are always kept.
     """
     rank = {f: i for i, f in enumerate(FAMILY_PRECEDENCE)}
+    # These retained implementations cover more than their older alternatives:
+    # Gravatar checks both email hashes and bound public profiles; Komoot uses
+    # the www sign-in route instead of the redirecting account subdomain.
+    preferred_email = {
+        "gravatar.com": "us-email-social-gravatar", "komoot.com": "us-email-travel-komoot",
+        "zoho.com": "us-email-crm-zoho",
+        "quora.com": "us-email-community-quora",
+    }
+
     def priority(module):
-        return (bool(getattr(module, "disabled_reason", None)), getattr(module, "loud", False),
+        unavailable = False
+        if ctx is not None:
+            options = ctx.options or {}
+            unavailable = bool(getattr(module, "unsupported_proxy", None) and ctx.proxy)
+            if module.source == "user-scanner":
+                unavailable |= (options.get("extract") is False or options.get("impersonate") is False
+                                or ctx.http is not None and getattr(ctx.http, "impersonate_target", True) is None)
+        preferred = (module.kind == "email"
+                     and preferred_email.get(_service_key(module.url_main)) == module.id)
+        return (bool(getattr(module, "disabled_reason", None)), unavailable, getattr(module, "loud", False), not preferred,
                 rank.get(module.source, len(rank)))
 
     # Known app identities can share a hosting domain. Unresolved shared API

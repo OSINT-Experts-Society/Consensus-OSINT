@@ -8,7 +8,7 @@ from .models import INFO_CATEGORIES, Finding, Status, as_json_safe
 
 _DIAGNOSTICS = frozenset({
     "exists", "registered", "available", "valid", "success", "reason", "error",
-    "errormessage", "message", "status", "note", "attribution", "matched_by", "pgp_key",
+    "errormessage", "message", "status", "note", "attribution", "matched_by", "pgp_key", "scope", "if_exists_result",
 })
 
 
@@ -200,6 +200,11 @@ def _primary_assessment(f: Finding) -> tuple[str, str, str]:
     elif any(name in f.site_id for name in ("hudsonrock", "leakcheck", "proxynova", "xposedornot")):
         scope = ("Exposure signal", "Provider-reported exposure association; not current account ownership.")
         scope_tone = "warn"
+    elif (f.site_id == "holehe-archive" and isinstance(extra.get("others"), dict)
+          and extra["others"].get("scope") == "Internet Archive email or alias availability"):
+        scope = ("Email or alias registered", "Internet Archive reports this email address or an alias as already registered; this does not establish ownership.")
+    elif f.site_id == "rule-skype-microsoft" and extra.get("scope") == "Microsoft sign-in discovery; not proof of mailbox ownership":
+        scope = ("Sign-in identity found", "Microsoft sign-in discovery recognises this identity; this does not establish an Office 365 mailbox, Skype use or ownership.")
     elif f.site_id in ("holehe-office365", "us-email-other-office365"):
         scope = ("Routing signal", "Autodiscover returned a service endpoint for the requested address. "
                  "This does not prove mailbox existence, ownership or a general Microsoft account.")

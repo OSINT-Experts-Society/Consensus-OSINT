@@ -1,9 +1,12 @@
 'Parse jobs and learning responses with query-bound enrichment.'
 from __future__ import annotations
 
+import json
+import re
 from urllib.parse import urlsplit
 
 from .crm_contracts import http_problem
+from .email_validation import _unique_object
 from .models import Status
 from .provider_contracts import has_service_error
 
@@ -76,12 +79,16 @@ def outcome(site, response, query, *, kind="email"):
     if site == "quora":
         return Status.UNKNOWN, {}, "The retained Quora validation response has no verified account marker."
     try:
-        data = response.json()
+        data = json.loads(response.text, object_pairs_hook=_unique_object) if site == "freelancer" else response.json()
     except ValueError:
         return Status.UNKNOWN, {}, "Malformed provider JSON; account status is unknown."
     if not isinstance(data, dict):
         return unknown
     if site == "freelancer":
+        if (response.status_code == 200 and set(data) == {"status", "request_id"}
+                and data["status"] == "success" and isinstance(data["request_id"], str)
+                and re.fullmatch(r"[0-9a-f]{32}", data["request_id"])):
+            return Status.NOT_FOUND, {}, None
         if (response.status_code == 409 and data.get("error_code") == "EMAIL_ALREADY_IN_USE"
                 and data.get("status") in (None, "error") and data.get("result") is None
                 and not has_service_error({key: value for key, value in data.items() if key not in ("error_code", "status")})):

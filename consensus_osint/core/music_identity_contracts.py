@@ -37,6 +37,14 @@ def deezer_setup(response):
 def outcome(response,site,email):
     data,issue=document(response)
     if issue is not None:
+        if site=="foxnews" and response.status_code==401:
+            try:
+                blocked=json.loads(response.text,object_pairs_hook=_unique_object)
+            except (TypeError,ValueError):
+                blocked=None
+            if (isinstance(blocked,dict) and blocked.get("error_type")=="Unauthorized"
+                    and blocked.get("error_message")=="reCaptcha token required but not present"):
+                return Status.BLOCKED,{},"Fox requires reCAPTCHA before checking this email; account status is unknown."
         return issue
     unknown=(Status.UNKNOWN,{},"No coherent account lookup response")
     excluded=("status",) if site=="jiosaavn" else ("error",) if site=="deezer" else ()
