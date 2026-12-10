@@ -1,4 +1,4 @@
-from consensus_osint.core.email_validation import csrf_setup, duplicate_message
+from consensus_osint.core.email_validation import csrf_setup, treehouse_outcome
 from consensus_osint.core.http import random_user_agent
 from consensus_osint.vendor.holehe.core import apply_mailbox_outcome, lookup_result
 
@@ -25,5 +25,5 @@ async def teamtreehouse(email, client, out):
     headers["X-CSRF-Token"] = token
     response = await client.post("https://teamtreehouse.com/account/email_address",
                                  headers=headers, data={"email": email}, follow_redirects=False)
-    apply_mailbox_outcome(result, duplicate_message(response, "that email address is taken."),
+    apply_mailbox_outcome(result, treehouse_outcome(response),
                          http_status=response.status_code)

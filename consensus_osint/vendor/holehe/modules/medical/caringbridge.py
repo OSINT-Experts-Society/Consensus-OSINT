@@ -23,7 +23,7 @@ async def caringbridge(email, client, out):
         'Connection': 'keep-alive',
         'Referer': 'https://www.caringbridge.org/signin',
         'Sec-GPC': '1',
-        'TE': 'Trailers',
+        'TE': 'trailers',
     }
 
     data = {
@@ -36,10 +36,11 @@ async def caringbridge(email, client, out):
         response = await client.post('https://www.caringbridge.org/signin', headers=headers, cookies=cookies, data=data, timeout=3)
         if append_http_error(response, out, name, domain, method):
             return
-    except Exception:
+    except Exception as exc:
         out.append({"name": name,"domain":domain,"method":method,"frequent_rate_limit":frequent_rate_limit,
-                    "rateLimit": True,
-                    "exists": False,
+                    "rateLimit": False, "error": True,
+                    "reason": f"Provider request failed ({type(exc).__name__}); account status is unknown.",
+                    "exists": None,
                     "emailrecovery": None,
                     "phoneNumber": None,
                     "others": None})

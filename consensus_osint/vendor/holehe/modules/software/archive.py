@@ -1,42 +1,25 @@
-from consensus_osint.vendor.holehe.core import *
-from consensus_osint.vendor.holehe.localuseragent import *
+"""Internet Archive email field validation; never submit account creation."""
+from consensus_osint.core.email_validation import archive_outcome, archive_token
+from consensus_osint.core.http import random_user_agent
+from consensus_osint.vendor.holehe.core import apply_mailbox_outcome, lookup_result
 
 
 async def archive(email, client, out):
     name = "archive"
     domain = "archive.org"
     method = "register"
-    frequent_rate_limit=False
-
-    headers = {
-        'User-Agent': random.choice(ua["browsers"]["chrome"]),
-        'Accept': '*/*',
-        'Accept-Language': 'en,en-US;q=0.5',
-        'Content-Type': 'multipart/form-data; boundary=---------------------------',
-        'Origin': 'https://archive.org',
-        'Connection': 'keep-alive',
-        'Referer': 'https://archive.org/account/signup',
-        'Sec-GPC': '1',
-        'TE': 'Trailers',
-    }
-
-    data = '-----------------------------\r\nContent-Disposition: form-data; name="input_name"\r\n\r\nusername\r\n-----------------------------\r\nContent-Disposition: form-data; name="input_value"\r\n\r\n' + email + \
-        '\r\n-----------------------------\r\nContent-Disposition: form-data; name="input_validator"\r\n\r\ntrue\r\n-----------------------------\r\nContent-Disposition: form-data; name="submit_by_js"\r\n\r\ntrue\r\n-------------------------------\r\n'
-
-    response = await client.post('https://archive.org/account/signup', headers=headers, data=data)
-    if append_http_error(response, out, name, domain, method):
+    frequent_rate_limit = False
+    result = lookup_result(name, domain, method)
+    result["frequent_rate_limit"] = frequent_rate_limit
+    out.append(result)
+    headers = {"User-Agent": random_user_agent(), "Accept": "application/json",
+               "Origin": "https://archive.org", "Referer": "https://archive.org/signup"}
+    response = await client.get("https://archive.org/services/csrf-token", headers=headers, follow_redirects=False)
+    token, issue = archive_token(response)
+    if issue is not None:
+        apply_mailbox_outcome(result, issue, http_status=response.status_code)
         return
-    if "is already taken." in response.text:
-        out.append({"name": name,"domain":domain,"method":method,"frequent_rate_limit":frequent_rate_limit,
-                    "rateLimit": False,
-                    "exists": True,
-                    "emailrecovery": None,
-                    "phoneNumber": None,
-                    "others": None})
-    else:
-        out.append({"name": name,"domain":domain,"method":method,"frequent_rate_limit":frequent_rate_limit,
-                    "rateLimit": False,
-                    "exists": None, "unknown": True, "reason": "Response did not contain a validated account-absence signal",
-                    "emailrecovery": None,
-                    "phoneNumber": None,
-                    "others": None})
+    response = await client.post("https://archive.org/services/account/signup/",
+        json={"field": "username", "value": email, "op": "check", "t": token},
+        headers=headers | {"X-CSRF-Token": token}, follow_redirects=False)
+    apply_mailbox_outcome(result, archive_outcome(response, email), http_status=response.status_code)

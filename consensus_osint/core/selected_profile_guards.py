@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup, Comment
 
 from ..vendor.user_scanner.core.result import Result
 from .email_validation import _unique_object
+from .http import response_from_text
 from .mailbox_contracts import http_issue
 from .provider_contracts import has_service_error
 
@@ -101,7 +102,7 @@ def mssg_outcome(code, text, query, headers):
     if issue is not None:
         return issue, {}, reason
     try:
-        response = prepare("mssg_me", query, url, httpx.Response(code, text=text, headers=headers))
+        response = prepare("mssg_me", query, url, response_from_text(code, text=text, headers=headers))
         if code == 404:
             if clean_page(response.text).select("#page_404"):
                 return Status.NOT_FOUND, {}, None
@@ -286,7 +287,7 @@ def prepare(provider, query, url, response):
         # no embedded positive record may coexist with it.
         if page.select('script[type="application/ld+json"], #app[data-page]'):
             raise ValueError("Conflicting profile and missing-page evidence")
-        return httpx.Response(code, text=body, headers=response.headers, request=httpx.Request("GET", url))
+        return response_from_text(code, text=body, headers=response.headers, request=httpx.Request("GET", url))
     if provider == "gumroad":
         from .profile_page_contracts import _url_key
 
@@ -393,7 +394,7 @@ def prepare(provider, query, url, response):
             raise ValueError("No matching mssg.me profile URL")
         if not page.select('link[rel~="manifest"][href="/favicons/site.webmanifest"]'):
             raise ValueError("No public mssg.me profile manifest")
-    return httpx.Response(code, text=body, headers=response.headers, request=httpx.Request("GET", url))
+    return response_from_text(code, text=body, headers=response.headers, request=httpx.Request("GET", url))
 
 
 def validate(url, process, *, _provider, _query, _impersonate=False, **kwargs):

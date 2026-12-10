@@ -16,7 +16,7 @@ async def freelancer(email, client, out):
         'Origin': 'https://www.freelancer.com',
         'DNT': '1',
         'Connection': 'keep-alive',
-        'TE': 'Trailers',
+        'TE': 'trailers',
     }
     response = await client.post('https://www.freelancer.com/api/users/0.1/users/check?compact=true&new_errors=true',
         json={'user': {'email': email}}, headers=headers)

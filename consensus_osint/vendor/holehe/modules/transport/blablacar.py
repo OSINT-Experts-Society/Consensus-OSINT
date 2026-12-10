@@ -25,7 +25,7 @@ async def blablacar(email, client, out):
         'Origin': 'https://www.blablacar.fr',
         'DNT': '1',
         'Connection': 'keep-alive',
-        'TE': 'Trailers',
+        'TE': 'trailers',
     }
     headers["User-Agent"] = random_user_agent()
     response = await client.get("https://www.blablacar.fr/register", headers=headers)

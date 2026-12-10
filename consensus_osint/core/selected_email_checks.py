@@ -9,6 +9,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from ..vendor.user_scanner.core.helpers import get_global_timeout, get_proxy
+from ..vendor.user_scanner.core.impersonate import impersonate_request_async
 from ..vendor.user_scanner.core.result import Result
 from .email_validation import _unique_object
 from .mailbox_contracts import http_issue, valid_token
@@ -85,6 +86,22 @@ async def validate(provider, email):
     if not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         return Result.error("One valid email address is required", url=show_url)
     try:
+        if provider == "quora":
+            landing = await impersonate_request_async(show_url, allow_redirects=False)
+            issue, reason = http_issue(landing.status_code, landing.headers, landing.text)
+            if issue is not None:
+                return Result.error(reason, url=show_url)
+            text = re.sub(r"<!--.*?-->", "", landing.text, flags=re.S)
+            tokens = re.findall(r'"formkey":\s*"([a-f0-9]+)"', text)
+            if len(set(tokens)) != 1:
+                return Result.error("No unambiguous Quora form key", url=show_url)
+            response = await impersonate_request_async(
+                show_url + "/graphql/gql_para_POST", "POST", allow_redirects=False,
+                params={"q": QUORA_QUERY}, headers={"quora-formkey": tokens[0]},
+                json={"queryName": QUORA_QUERY, "variables": {"email": email},
+                      "extensions": {"hash": QUORA_HASH}},
+            )
+            return parse(provider, response, email)
         # A fresh client keeps the prerequisite cookie/token pair scoped to this
         # lookup. The adapter also applies the active scan's proxy and timeout.
         async with httpx.AsyncClient(
@@ -100,7 +117,6 @@ async def validate(provider, email):
                 landing_url = {
                     "codepen": show_url + "/accounts/signup/user/free",
                     "tindie": show_url + "/accounts/signup/",
-                    "quora": show_url,
                 }[provider]
                 landing = await client.get(landing_url)
                 issue, reason = http_issue(landing.status_code, landing.headers, landing.text)
@@ -130,21 +146,6 @@ async def validate(provider, email):
                         show_url + "/accounts/check_email/",
                         data={"email": email},
                         headers={"Referer": landing_url, "X-CSRFToken": tokens[0]},
-                    )
-                else:
-                    text = re.sub(r"<!--.*?-->", "", landing.text, flags=re.S)
-                    tokens = re.findall(r'"formkey":\s*"([a-f0-9]+)"', text)
-                    if len(set(tokens)) != 1:
-                        return Result.error("No unambiguous Quora form key", url=show_url)
-                    response = await client.post(
-                        show_url + "/graphql/gql_para_POST",
-                        params={"q": QUORA_QUERY},
-                        headers={"quora-formkey": tokens[0]},
-                        json={
-                            "queryName": QUORA_QUERY,
-                            "variables": {"email": email},
-                            "extensions": {"hash": QUORA_HASH},
-                        },
                     )
             return parse(provider, response, email)
     except (httpx.HTTPError, ValueError, TypeError) as exc:

@@ -19,7 +19,7 @@ async def google(email, client, out):
                "Content-Type": "application/x-www-form-urlencoded;charset=utf-8", "Origin": "https://accounts.google.com",
                "Accept": "*/*", "Accept-Language": "en,en-US;q=0.5", "DNT": "1", "Connection": "keep-alive",
                "Referer": "https://accounts.google.com/signup/v2/webcreateaccount?continue=https%3A%2F%2Faccounts.google.com%2F&gmb=exp&biz=false&flowName=GlifWebSignIn&flowEntry=SignUp",
-               "TE": "Trailers"}
+               "TE": "trailers"}
     try:
         page = await client.get(
             "https://accounts.google.com/signup/v2/webcreateaccount?continue=https%3A%2F%2Faccounts.google.com%2FManageAccount%3Fnc%3D1&gmb=exp&biz=false&flowName=GlifWebSignIn&flowEntry=SignUp",
@@ -44,5 +44,5 @@ async def google(email, client, out):
         status, reason = http_issue(response.status_code, response.headers, response.text)
         outcome = (status, {}, reason) if status is not None else google_availability(response.text)
         apply_mailbox_outcome(result, outcome, http_status=response.status_code)
-    except Exception:
-        apply_mailbox_outcome(result, (Status.ERROR, {}, "Google lookup request failed; account status is unknown."))
+    except Exception as exc:
+        apply_mailbox_outcome(result, (Status.ERROR, {}, f"Google lookup request failed ({type(exc).__name__}); account status is unknown."))
