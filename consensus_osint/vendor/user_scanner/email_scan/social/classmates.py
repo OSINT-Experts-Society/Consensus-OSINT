@@ -31,8 +31,10 @@ async def _check(email: str) -> Result:
         page = BeautifulSoup(r_init.text, "html.parser")
         for inert in page.select("script, style, template, noscript"):
             inert.decompose()
+        # Desktop/mobile login forms repeat the same token in the live page.
         tokens = page.select('input[name="_csrf"]')
-        csrf = tokens[0].get("value") if len(tokens) == 1 else None
+        values = {node.get("value") for node in tokens}
+        csrf = next(iter(values)) if len(values) == 1 else None
         if not valid_token(csrf):
             return Result.error("Login CSRF token is missing or ambiguous")
 
@@ -55,6 +57,16 @@ async def _check(email: str) -> Result:
         for inert in page.select("script, style, template, noscript"):
             inert.decompose()
         message = " ".join(page.stripped_strings)
+        alerts = {" ".join(node.get_text(" ", strip=True).split()) for node in page.select('#error-message[role="alert"]')}
+        addresses = {node.get("value") for node in page.select('input[name="emailOrRegId"]')}
+        if len(alerts) == 1 and not any(value and value.casefold() != email.casefold() for value in addresses):
+            alert = next(iter(alerts))
+            if alert == ("You've entered an invalid registration/password. Please double-check your "
+                         "Classmates sign in information and try again."):
+                return Result.taken(url=show_url)
+            if alert == ("Sorry! We did not find an account for the email address you entered. "
+                         "Please double-check your login information and try again."):
+                return Result.available(url=show_url)
         # Invalid registration/password is ambiguous about which credential failed.
         # Only a whole visible missing-account statement is retained as evidence.
         if re.fullmatch(r"(?:we )?did not find an account for the email address[.!]?", message, re.I):

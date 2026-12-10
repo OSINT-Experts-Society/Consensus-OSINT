@@ -13,7 +13,7 @@ def prerequisite(site, response):
     if status is not None:
         return None, (status, {}, reason)
     names = ("csrfmiddlewaretoken",) if site == "rocketreach" else ("_sourcePage", "__fp")
-    fields = hidden_fields(response.text, names)
+    fields = hidden_fields(response.text, names, allow_identical=site == "rocketreach")
     if fields is not None and site == "evernote":
         for name in ("hpts", "hptsh"):
             pattern = r'document\.getElementById\("' + name + r'"\)\.value\s*=\s*"([^"\r\n]*)"'

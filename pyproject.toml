@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "consensus-osint"
-version = "0.4.15"
+version = "0.4.16"
 description = "Expert-maintained username, email and phone intelligence with 12,600+ lookup checks from 19 open-source projects."
 readme = "README.md"
 requires-python = ">=3.10"

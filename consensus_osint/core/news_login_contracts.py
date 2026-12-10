@@ -22,7 +22,11 @@ async def setup(client, url, headers, site):
             if not location:
                 return None,"Login redirect lacks a destination"
             target=urlsplit(urljoin(current,location))
-            if (target.scheme,target.netloc)!=(origin.scheme,origin.netloc) or target.username or target.password:
+            allowed={(origin.scheme,origin.netloc)}
+            if site == "bbc" and origin.scheme == "https" and origin.netloc == "account.bbc.com":
+                allowed.update(("https", host) for host in (
+                    "session.bbc.com", "session.bbc.co.uk", "account.bbc.co.uk"))
+            if (target.scheme,target.netloc) not in allowed or target.username or target.password:
                 return None,"Login redirect leaves the provider origin"
             current=target.geturl()
             continue
@@ -46,7 +50,8 @@ async def setup(client, url, headers, site):
 
 
 def outcome(response,site,email):
-    issue,reason=http_issue(response.status_code,response.headers,response.text)
+    accepted = (200, 404) if site == "bbc" else (200,)
+    issue,reason=http_issue(response.status_code,response.headers,response.text,accepted=accepted)
     if issue is not None:
         return issue,{},reason
     unknown=(Status.UNKNOWN,{},"No coherent email-bound account response")
@@ -61,6 +66,13 @@ def outcome(response,site,email):
     if not coherent(data):
         return unknown
     if site=="bbc":
+        if response.status_code == 404:
+            # The current BBC identifier/check client reads JSON even for 404.
+            # A valid domain and an exact typed absence envelope are required;
+            # generic missing routes and invalid-domain replies stay unknown.
+            if set(data) == {"exists", "dns"} and data["exists"] is False and data["dns"] is True:
+                return Status.NOT_FOUND, {}, None
+            return unknown
         flag=data.get("exists")
         if type(flag) is bool:
             return (Status.FOUND if flag else Status.NOT_FOUND),{},None

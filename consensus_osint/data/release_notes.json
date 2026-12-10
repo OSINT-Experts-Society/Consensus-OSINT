@@ -2,6 +2,21 @@
   "schema": 1,
   "releases": [
     {
+      "version": "0.4.16",
+      "previous_version": "0.4.15",
+      "new_modules": [],
+      "bug_fixes": [
+        "email-response-decoding: Decode supported compressed responses consistently across integrated email tools.",
+        "email-classification: Require account evidence before reporting a match or absence; distinguish provider failures, restrictions and ambiguous responses.",
+        "email-lookup-recovery: Restore existing checks for Apple, Internet Archive, Microsoft sign-in, Hugging Face, LesPark, Meeff, Treehouse, Freelancer and BBC. Six have verified absence responses; Apple, Archive and Microsoft also have verified positive responses.",
+        "email-evidence-scope: Label shared sign-in evidence accurately and keep diagnostic metadata out of enrichment counts.",
+        "notion-login-options: Keep generic login-option flags inconclusive when they do not distinguish existing accounts.",
+        "sporcle-verification: Disable the retained verification-code route until a working quiet validator is established.",
+        "fox-status-request: Use the current status API request and explain when CAPTCHA prevents a result."
+      ],
+      "other_changes": []
+    },
+    {
       "version": "0.4.15",
       "previous_version": "0.4.14",
       "new_modules": [],

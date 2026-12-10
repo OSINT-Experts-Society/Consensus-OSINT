@@ -186,7 +186,10 @@ def _make_check(sf: SiteFunction, module_id: str, loud: bool) -> Callable:
     async def check(query: str, ctx: Context) -> Finding:
         out: list = []
         try:
-            await sf.func(query, ctx.client, out)
+            # Replit rejects HTTP/2 for this legacy validation route. Preserve
+            # Holehe's HTTP/1.1 transport without dropping proxy/TLS settings.
+            client = ctx.http._h1() if sf.site == "replit" and ctx.http is not None else ctx.client
+            await sf.func(query, client, out)
         except Exception as exc:  # noqa: BLE001 - third-party module code
             return Finding.error_result(query, KIND, sf.name, module_id, f"{type(exc).__name__}: {exc}",
                                         source=SOURCE, category=sf.category, url=sf.url_main,

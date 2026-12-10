@@ -20,7 +20,11 @@ def outcome(response, query):
     if not isinstance(data, dict) or has_service_error(data) or type(data.get("taken")) is not bool:
         return unknown
     if "valid" in data and data["valid"] is not True:
-        return unknown
+        # Here valid describes whether the address can be registered. An
+        # already-taken address is explicitly returned as valid=false.
+        if not (data["valid"] is False and data["taken"] is True
+                and data.get("msg") == "Email has already been taken."):
+            return unknown
     if "email" in data and (not isinstance(data["email"], str) or data["email"].casefold() != query.casefold()):
         return unknown
     return (Status.FOUND if data["taken"] else Status.NOT_FOUND), {}, None

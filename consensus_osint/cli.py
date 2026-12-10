@@ -602,7 +602,7 @@ class Scanner:
         if not getattr(self.args, "all_modules", False):
             from .core.modules import dedupe_modules
 
-            out, _ = dedupe_modules(out)
+            out, _ = dedupe_modules(out, ctx=self.ctx)
         if hasattr(self, "summary"):
             self.summary.options.setdefault("breach_plan", {})[kind] = {
                 "selected": [m.id for m in out if m.category == "breach"],

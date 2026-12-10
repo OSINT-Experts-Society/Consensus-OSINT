@@ -56,6 +56,12 @@ def json_verdict(site, data, query):
     if (isinstance(data, dict) and isinstance(data.get("email"), str)
             and data["email"].casefold() != query.casefold()):
         return None
+    if site == "spotify" and isinstance(data, dict) and data.get("errors") == {
+            "email": "That email is already registered to an account."}:
+        remainder = {key: value for key, value in data.items() if key != "errors"}
+        if not _failed(remainder) and type(data.get("status")) is int and data["status"] == 20:
+            return True
+        return None
     if site == "lastfm":
         return lastfm_field(data)
     if site == "tunefind":

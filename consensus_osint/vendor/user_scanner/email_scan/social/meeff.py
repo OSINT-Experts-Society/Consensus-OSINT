@@ -7,6 +7,7 @@ import httpx
 
 from consensus_osint.core.email_validation import _unique_object
 from consensus_osint.core.mailbox_contracts import http_issue
+from consensus_osint.core.models import Status
 from consensus_osint.core.provider_contracts import has_service_error
 from consensus_osint.vendor.user_scanner.core.result import Result
 
@@ -60,7 +61,7 @@ async def _check(email: str) -> Result:
                 return Result.error("No supported login error response", url=show_url)
             data = json.loads(response.text, object_pairs_hook=_unique_object)
             if isinstance(data, dict):
-                remainder = {k: v for k, v in data.items() if k != "errorMessage"}
+                remainder = {k: v for k, v in data.items() if k not in {"errorMessage", "errorCode"}}
                 matching = all(
                     key not in data or isinstance(data[key], str) and data[key].casefold() == email.casefold()
                     for key in ("email", "providerId")
@@ -68,16 +69,17 @@ async def _check(email: str) -> Result:
                 message = data.get("errorMessage")
                 if (
                     matching
+                    and data.get("errorCode") in (None, "AuthRequired")
                     and data.get("success") is not True
                     and not has_service_error(remainder)
                     and isinstance(message, str)
                     and re.fullmatch(
-                        r"(?:(?:this |the )?email(?: address)? )?hasn't been signed up yet[.!]?", message, re.I
+                        r"(?:(?:this |the )?email(?: address)? )?hasn't been signed up yet[.!]?(?: Please check again\.)?", message, re.I
                     )
                 ):
                     return Result.available(url=show_url)
             # A password mismatch does not independently establish an account.
-            return Result.error("Login response does not establish account status", url=show_url)
+            return Result.inconclusive(Status.UNKNOWN, "Login response does not establish account status", url=show_url)
 
         except Exception as e:
             return Result.error(e, url=show_url)

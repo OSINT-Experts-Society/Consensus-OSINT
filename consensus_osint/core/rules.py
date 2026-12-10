@@ -50,6 +50,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from .errors import detect_error_page
+from .http import response_from_text
 from .models import Finding, Status
 from .request_templates import graphql_url, prepare_headers, substitute, substitute_payload, substitute_url
 
@@ -609,7 +610,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
                                                response_headers=received)
                 if not ok:
                     raise RuntimeError("Eventbrite request failed")
-                return httpx.Response(code, text=text, headers=received, request=httpx.Request(verb, target))
+                return response_from_text(code, text=text, headers=received, request=httpx.Request(verb, target))
 
             client = http if isinstance(http, httpx.AsyncClient) else getattr(http, "client", None)
             status, fields, note, code = await eventbrite_lookup(
@@ -664,6 +665,23 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
         twitter_email = shipped_twitter_rule(entry)
         if twitter_email or login_rule or hackernews_rule or openstreetmap_rule or babepedia_rule or metadata_rule or profile_http_rule:
             follow = False
+
+        if login_rule and entry["id"] == "apple":
+            from .apple_lookup import prepare as prepare_apple
+
+            async def apple_setup(target, *, headers):
+                received = {}
+                ok, code, text, _ = await _send(http, "GET", target, headers, None, None, False,
+                                               response_headers=received)
+                if not ok:
+                    raise RuntimeError("Apple setup request failed")
+                return response_from_text(code, text=text, headers=received, request=httpx.Request("GET", target))
+
+            headers, failure = await prepare_apple(apple_setup)
+            if failure is not None:
+                st, note, code = failure
+                return Finding(status=st, error=note, http_status=code,
+                               elapsed=round(time.perf_counter() - t0, 3), **base)
 
         payload = entry.get("payload")
         if payload is not None:
@@ -764,7 +782,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
         if twitter_email:
             from .twitter_email_contracts import outcome as twitter_outcome
 
-            st, fields, note = twitter_outcome(httpx.Response(status, text=text, headers=response_headers), query)
+            st, fields, note = twitter_outcome(response_from_text(status, text=text, headers=response_headers), query)
             return Finding(status=st, error=note, http_status=status, elapsed=elapsed,
                            **(base | {"extra": base.get("extra", {}) | fields}))
 
@@ -772,7 +790,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
         from .firebase_contracts import shipped_reset_rule
 
         if shipped_reset_rule(entry):
-            st, fields, note = firebase_outcome("reset", httpx.Response(status, text=text, headers=response_headers), query)
+            st, fields, note = firebase_outcome("reset", response_from_text(status, text=text, headers=response_headers), query)
             return Finding(status=st, error=note, http_status=status, elapsed=elapsed,
                            **(base | {"extra": base.get("extra", {}) | fields}))
 
@@ -789,7 +807,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
                                              "found_status": [200], "missing_status": [404]}):
             from .discourse_contracts import profile_outcome
 
-            st, _, note = profile_outcome(httpx.Response(status, text=text, headers=response_headers), query)
+            st, _, note = profile_outcome(response_from_text(status, text=text, headers=response_headers), query)
             fields = {"_positive_marker": True, "_profile_binding": "Returned forum username matches the query."} if st is Status.FOUND else {}
             return Finding(status=st, http_status=status, error=note, elapsed=elapsed,
                            **(base | {"extra": base.get("extra", {}) | fields}))
@@ -798,7 +816,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
                 and entry.get("check_url") == "https://spclient.wg.spotify.com/signup/public/v1/account?validate=1&email={email}"):
             from .media_contracts import outcome
 
-            st, fields, note = outcome("spotify", httpx.Response(status, text=text, headers=response_headers), query)
+            st, fields, note = outcome("spotify", response_from_text(status, text=text, headers=response_headers), query)
             if st is Status.FOUND:
                 fields["_positive_marker"] = True
             return Finding(status=st, http_status=status, error=note, elapsed=elapsed,
@@ -812,7 +830,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
                 and entry.get("extract") == [{"name": "verified", "schema": "CONST", "value": "Yes"}]):
             from .soundcloud_contracts import response_outcome
 
-            st, fields, note = response_outcome(httpx.Response(status, text=text, headers=response_headers), query)
+            st, fields, note = response_outcome(response_from_text(status, text=text, headers=response_headers), query)
             if st is Status.FOUND:
                 fields = fields if extract else {}
                 fields.update(_positive_marker=True, _page_mentions_query=True,
@@ -836,7 +854,7 @@ async def check_rule(entry: dict, query: str, http, *, extract: bool = True,
                 and entry.get("check_url") == "https://www.duolingo.com/2017-06-30/users?email={email}"):
             from .jobs_learning_contracts import outcome
 
-            st, fields, note = outcome("duolingo", httpx.Response(status, text=text, headers=response_headers), query)
+            st, fields, note = outcome("duolingo", response_from_text(status, text=text, headers=response_headers), query)
             confidence = None
             if st is Status.FOUND:
                 base["url"] = "https://www.duolingo.com/profile/" + quote(fields["username"], safe="")

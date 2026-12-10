@@ -1,10 +1,10 @@
 {
  "dependencies": {
   "adapters/user_scanner_adapter.py": [
-   "a1fbf6048dba0d9d84314656bc818756f296d6e8b0b04b6a8ed806509dd908ce"
+   "d4aad23e73125c4508edd702be2c564a5b79f879e6b183f6dab31cce43fe845b"
   ],
   "core/selected_profile_guards.py": [
-   "e7a22fb235fdbb381da5a002365f9b9925ba1a58090c07258d94c50c6c3bb313"
+   "88294c7e83fdf1433fea888e54213990c6cdb0eb6379e88b5a4b97f9b475e835"
   ]
  },
  "files": {
@@ -226,7 +226,7 @@
   },
   "email_scan/dating/lespark.py": {
    "sha256": [
-    "7942ba3dd344e94a501a468eb0d3a8f8a3d6943720d951945e00ec96f9e23b08"
+    "3aeecf2aadb00858792563fb895eaaf03a7ddf0695970f6964bc75ccacfe2612"
    ],
    "url_main": "https://www.lespark.cn"
   },
@@ -244,7 +244,7 @@
   },
   "email_scan/dating/okcupid.py": {
    "sha256": [
-    "da68bd42b86bce737ffd1193056dede056ee222c7d6eab9674cab060185a7c44"
+    "3b141c92a7a6cbdf85d1a0a6fe7ff2aecd3fecacba7a367eed33dd9ea326e01a"
    ],
    "url_main": "https://okcupid.com"
   },
@@ -268,13 +268,13 @@
   },
   "email_scan/dev/atlassian.py": {
    "sha256": [
-    "976e5c45f12ee9ba8b1e6366548f5eca96189fa353f05d9a5e940fddc3f4b380"
+    "361f4145a176169c3b53d2e42e8bcc6f0a1934c4af90e451a5281e91d6ec43dd"
    ],
    "url_main": "https://id.atlassian.com"
   },
   "email_scan/dev/codecademy.py": {
    "sha256": [
-    "02ccdafd481914016f3c66a1f5f31c10e47781a35aae79cbfc3546e0136e6c2a"
+    "f770fb630c3ed74934cc0baedc9936992f2f1df7b6079b9c251b588631ea0eab"
    ],
    "url_main": "https://codecademy.com"
   },
@@ -334,7 +334,7 @@
   },
   "email_scan/dev/huggingface.py": {
    "sha256": [
-    "cbff1e442d79d43f52eb583ccbf65ad249cdd46ff0e73bfd0a631f356c29678a"
+    "a8f5a0906008b529a69b9e3e90d12859a479d6369438a367c49e3341774859a9"
    ],
    "url_main": "https://huggingface.co"
   },
@@ -364,7 +364,7 @@
   },
   "email_scan/dev/wix.py": {
    "sha256": [
-    "c683455e024e0e90c0b16f4f570864c2468c43d0c9f6d8af9b462d61ec393b67"
+    "c132e8307cbf18bf45c8e241ddd47a54835e5fd2ee9a20bd88149f5daf4afc5a"
    ],
    "url_main": "https://wix.com"
   },
@@ -448,7 +448,7 @@
   },
   "email_scan/entertainment/stremio.py": {
    "sha256": [
-    "64c3815ce70c2d2d954b5c0ac3e943de768a146bcc9e645bb411a058872b3ca7"
+    "739bac62f07f95b3db98d455206c88aadcfeaeaa41b0532f720ba4f3c2d0365c"
    ],
    "url_main": "https://stremio.com"
   },
@@ -574,7 +574,7 @@
   },
   "email_scan/learning/allen.py": {
    "sha256": [
-    "2bf54af2f0196ec7556c1dfa25ad81a64efbba0145afe8b6788d12f8db6923f5"
+    "a515d7137aef9caf534aa2ef31e75fab05f691c6244e7f43c559f292e0edfff8"
    ],
    "url_main": "https://allen.in"
   },
@@ -622,7 +622,7 @@
   },
   "email_scan/learning/coursera.py": {
    "sha256": [
-    "c04050c4adb8d5de6756b36317a849207c20850b228f62944844db549a6d7391"
+    "fccd8c28d91b267776d23045810020a0ebb0b5b1542f703e46f2388c0c1298b5"
    ],
    "url_main": "https://coursera.org"
   },
@@ -658,7 +658,7 @@
   },
   "email_scan/learning/quizlet.py": {
    "sha256": [
-    "212b7dbd8d647e35c77ec01322fa4bff9971f753543baf72b7b2f17d27deaf55"
+    "f4c271131e191f55fa737cf6724dba17c40a387f46c161bff2e6861f020fdcb2"
    ],
    "url_main": "https://quizlet.com"
   },
@@ -718,19 +718,19 @@
   },
   "email_scan/news/bbc.py": {
    "sha256": [
-    "2a1197f9f99f4058127ce37dcdbab0a2b6522c15a9c988dde3f4f0230fa0f61a"
+    "ea5fd622397dc5053609f92596c836c55f63d504c972c74e573f546bf4cdf8f2"
    ],
    "url_main": "https://bbc.com"
   },
   "email_scan/news/flipboard.py": {
    "sha256": [
-    "7bbf15d931da02369ea6fb9ad6f2ff735b34d5a93ac5de65c2611852f39a57ec"
+    "bead432f184b9ac75f5fb7ab23ab1630e36df9d13801ce9ec4069158131131c7"
    ],
    "url_main": "https://flipboard.com"
   },
   "email_scan/news/foxnews.py": {
    "sha256": [
-    "5d09b97a17256d047e390e755e1b4a689672d96f96712f89d7556fdedb8bd783"
+    "f311a2311be1267a8b60450950110f8b73ef32baf4da00f27bd9ce7af602f8e8"
    ],
    "url_main": "https://foxnews.com"
   },
@@ -934,7 +934,7 @@
   },
   "email_scan/shopping/vivino.py": {
    "sha256": [
-    "e80f2e2aefc04e16387b2786b129141c0c1e77f971e20368d748f6feb69020a9"
+    "f2e193ece5ae3477cf97c35f2b4ac95d50400f4b4ecf9f48c2e8e142605dacd8"
    ],
    "url_main": "https://vivino.com"
   },
@@ -946,7 +946,7 @@
   },
   "email_scan/social/classmates.py": {
    "sha256": [
-    "988dc79d3a3bdc9e5a1ed0561da6f72b3c9f109581f0138db3868c34c024d3dc"
+    "3794f7c94456a2ff41fbb357cc7d7e46d12f2d7b2bbb2f92c54331b3f1b29e5f"
    ],
    "url_main": "https://www.classmates.com"
   },
@@ -964,13 +964,13 @@
   },
   "email_scan/social/gravatar.py": {
    "sha256": [
-    "54dbb65bb1e77aac062a6a5269aa236bd45962f8b6a1b96feee1376772281fb5"
+    "92c2557e04ed6bf4827155f57860aefd001781b2a31ea2a0e6f982f2a271718c"
    ],
    "url_main": "https://www.gravatar.com/avatar/{email_hash}?d=404"
   },
   "email_scan/social/instagram.py": {
    "sha256": [
-    "f4d9256dbf9bc5bdd743fa1619596c875c0f80137c007fb9e7f32ed4e05d8cf4"
+    "16c878994a44a3a17476c879fbe2f9af6f15b7a9920c0d7ae2b295139226b164"
    ],
    "url_main": "https://instagram.com"
   },
@@ -994,7 +994,7 @@
   },
   "email_scan/social/meeff.py": {
    "sha256": [
-    "bb9184084cbaf4f28a13425db93f0dc35b34bba6b09fa4f33616edc7c9cfd7d2"
+    "8bc5f59d62918a2711a31638d61771cd6d0f02d76e1a7146d86f052dedf2f444"
    ],
    "url_main": "https://play.google.com/store/apps/details?id=com.noyesrun.meeff.kr"
   },
@@ -1072,7 +1072,7 @@
   },
   "email_scan/sports/nba.py": {
    "sha256": [
-    "b251e2e78ae6be0fa9c29a5de637e9c1ac2fc45b6a09f21097d6049827dbec95"
+    "9026bf93f40604904d40785fb4a34c48d54da43d6865bd8c9d79b9df6112ee4c"
    ],
    "url_main": "https://www.nba.com"
   },
@@ -1150,7 +1150,7 @@
   },
   "email_scan/women_health/womanlog.py": {
    "sha256": [
-    "4d5c1182522032690208e4f987238f54b989401b12f4fc8efa2192c6810ac2ed"
+    "148ecf4cc4ed0303f48c05623ddd49f03d3021ae78257bdc1cd8ed723ee6aadc"
    ],
    "url_main": "https://womanlog.com"
   },

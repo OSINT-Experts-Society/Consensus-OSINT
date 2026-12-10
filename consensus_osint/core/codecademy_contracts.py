@@ -36,6 +36,8 @@ def outcome(response):
     if not isinstance(errors, dict) or set(errors) != {"email"}:
         return unknown
     messages = errors["email"]
+    if isinstance(messages, str):
+        messages = [messages]
     if (isinstance(messages, list) and len(messages) == 1
             and isinstance(messages[0], str)
             and messages[0] in ("is already taken", "has already been taken")):

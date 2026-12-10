@@ -1,5 +1,8 @@
-import httpx
 import re
+
+import httpx
+
+from consensus_osint.core.email_parity_contracts import result_for
 from consensus_osint.vendor.user_scanner.core.result import Result
 
 
@@ -39,30 +42,7 @@ async def _check(email: str) -> Result:
                 data={"email": email, "sign_up_code": ""},
                 headers=headers,
             )
-
-            if response.status_code == 200:
-                data = response.json()
-                if data.get("error_type") == "email_is_taken":
-                    return Result.taken(url=show_url)
-                elif data.get("available") is True:
-                    return Result.available(url=show_url)
-
-                return Result.error(
-                    "Unexpected 200 response body, report it via GitHub issues"
-                )
-
-            if response.status_code == 400:
-                data = response.json()
-                if data.get("spam") is True:
-                    # Instagram often blocks enumeration of non-existing emails with 'spam': true
-                    return Result.available(url=show_url)
-
-                return Result.error("Unexpected 400 response body")
-
-            if response.status_code == 429:
-                return Result.error("Rate limited (429)")
-
-            return Result.error(f"HTTP {response.status_code}")
+            return result_for(response, "instagram", email, show_url)
 
     except httpx.TimeoutException:
         return Result.error("Connection timed out")

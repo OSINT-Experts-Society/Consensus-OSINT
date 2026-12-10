@@ -1,6 +1,6 @@
 import httpx
 
-from consensus_osint.core.codecademy_contracts import outcome, setup
+from consensus_osint.core.codecademy_contracts import outcome
 from consensus_osint.core.models import Status
 from consensus_osint.vendor.user_scanner.core.result import Result
 
@@ -18,13 +18,6 @@ async def _check(email: str) -> Result:
 
     try:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            init_res = await client.get("https://www.codecademy.com/register", headers=headers)
-
-            token, issue = setup(init_res)
-            if issue is not None:
-                return Result.error(issue[2], url=show_url)
-            headers["X-CSRF-Token"] = token
-
             payload = {"user": {"email": email}}
 
             response = await client.post(

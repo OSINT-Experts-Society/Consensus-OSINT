@@ -52,10 +52,12 @@ class _HiddenInputs(HTMLParser):
                 self.values[name].append(values.get("value"))
 
 
-def hidden_fields(text, names):
+def hidden_fields(text, names, *, allow_identical=False):
     page = _HiddenInputs(names)
     page.feed(text)
-    if any(len(values) != 1 or not valid_token(values[0]) for values in page.values.values()):
+    if any(not values or not all(valid_token(value) for value in values)
+           or (len(set(values)) != 1 if allow_identical else len(values) != 1)
+           for values in page.values.values()):
         return None
     return {name: values[0] for name, values in page.values.items()}
 

@@ -1,4 +1,6 @@
 import httpx
+
+from consensus_osint.core.email_parity_contracts import result_for
 from consensus_osint.vendor.user_scanner.core.result import Result
 
 
@@ -27,32 +29,7 @@ async def _check(email: str) -> Result:
     async with httpx.AsyncClient(timeout=15.0, http2=True) as client:
         try:
             response = await client.get(url, params=params, headers=headers, timeout=15.0)
-
-            if response.status_code == 429:
-                return Result.error("Rate limited", url=show_url)
-
-            data = response.json()
-            success = data.get("success")
-            valid = data.get("valid")
-            errorcode = data.get("errorcode")
-            reason = data.get("reason", "")
-            code = data.get("code")
-
-            if success is True:
-                # 3109 means another account is already associated with this email.
-                if errorcode == 3109:
-                    return Result.taken(url=show_url)
-                # 3108 means Flipboard rejected the address itself, not that it is registered.
-                if errorcode == 3108:
-                    return Result.available(url=show_url, reason=reason)
-                if valid is True and errorcode is None and code == 200:
-                    return Result.available(url=show_url)
-                return Result.error(
-                    f"Unexpected Flipboard email response {errorcode}: {reason}",
-                    url=show_url,
-                )
-
-            return Result.error("Unexpected JSON response from Flipboard, report it via GitHub issues", url=show_url)
+            return result_for(response, "flipboard", email, show_url)
 
         except Exception as e:
             return Result.error(str(e), url=show_url)

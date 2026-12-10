@@ -8,9 +8,14 @@ from .models import Status
 from .provider_contracts import has_service_error
 
 
-def _data(response):
+def _data(response, *, canva=False):
+    text = response.text
+    # Canva's endpoint prefixes JSON with this exact anti-XSSI sentinel.
+    prefix = """'"])}while(1);</x>//"""
+    if canva and text.startswith(prefix):
+        text = text[len(prefix):]
     try:
-        data = json.loads(response.text, object_pairs_hook=_unique_object)
+        data = json.loads(text, object_pairs_hook=_unique_object)
     except (TypeError, ValueError):
         return None
     return data if isinstance(data, dict) else None
@@ -39,7 +44,7 @@ def outcome(response, site, email):
     unknown = (Status.UNKNOWN, {}, "No coherent, query-bound creator lookup result was returned.")
     if site == "kick" and response.status_code == 204:
         return (Status.NOT_FOUND, {}, None) if not response.text.strip() else unknown
-    data = _data(response)
+    data = _data(response, canva=site == "canva")
     if data is None or not _bound(data, email):
         return unknown
     if site == "kick":

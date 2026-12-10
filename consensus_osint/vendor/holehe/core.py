@@ -140,8 +140,8 @@ def _mybb_token(page):
     This is a bounded lexer for the retained declaration, not a JS evaluator.
     Other script types and unloaded external scripts are not prerequisites.
     """
-    quoted = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
-    template = chr(96) + r"(?:\\.|[^" + chr(96) + r"\\])*" + chr(96)
+    quoted = r'"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\''
+    template = chr(96) + r"(?:\\[\s\S]|[^" + chr(96) + r"\\])*" + chr(96)
     pattern = (r"//[^\n]*|/\*[\s\S]*?\*/|" + quoted + "|" + template
                + r"|\bvar\s+my_post_key\s*=\s*(?P<quote>['\"])(?P<token>[0-9a-fA-F]{32})(?P=quote)\s*;")
     tokens = []
@@ -164,7 +164,12 @@ async def check_mybb(email, client, out, *, name, domain, method, frequent_rate_
     """
     result = lookup_result(name, domain, method)
     result["frequent_rate_limit"] = frequent_rate_limit
-    response = await client.get(base_url + "member.php", headers=headers)
+    # member.php without an action redirects to the index on many MyBB sites.
+    # Fetch the registration form only; the later request validates one field.
+    headers = dict(headers)
+    if "TE" in headers:
+        headers["TE"] = "trailers"
+    response = await client.get(base_url + "member.php?action=register", headers=headers)
     page = read_lookup_response(response, result, html=True)
     if page is None:
         out.append(result)

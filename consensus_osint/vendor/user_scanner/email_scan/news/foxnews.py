@@ -6,10 +6,10 @@ from consensus_osint.vendor.user_scanner.core.result import Result
 
 
 async def _check(email: str) -> Result:
-    url = "https://id.fox.com/status/v1/status"
+    url = "https://id.fox.com/status/v2/status"
     show_url = "https://foxnews.com"
 
-    params = {
+    payload = {
         'email': email
     }
 
@@ -18,6 +18,7 @@ async def _check(email: str) -> Result:
         'Accept': "*/*",
         'Accept-Encoding': "gzip, deflate, br, zstd",
         'x-api-key': "049f8b7844b84b9cb5f830f28f08648c",
+        'X-Ori-Client-Api-Key': "59STnXOe984VBvC0ud8lPpSbsxJ0c7kQ",
         'origin': "https://auth.fox.com",
         'referer': "https://auth.fox.com/",
         'accept-language': "en-US,en;q=0.9"
@@ -25,14 +26,14 @@ async def _check(email: str) -> Result:
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.get(url, params=params, headers=headers, follow_redirects=False)
+            response = await client.post(url, json=payload, headers=headers, follow_redirects=False)
 
             status, extra, reason = outcome(response, "foxnews", email)
             if status is Status.FOUND:
                 return Result.taken(url=show_url, extra=extra)
             if status is Status.NOT_FOUND:
                 return Result.available(url=show_url, extra=extra)
-            return Result.error(reason, url=show_url)
+            return Result.inconclusive(status, reason, url=show_url)
 
     except httpx.ConnectTimeout:
         return Result.error("Connection timed out! maybe region blocks")

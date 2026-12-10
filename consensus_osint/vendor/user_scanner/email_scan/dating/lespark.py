@@ -54,7 +54,7 @@ async def _check(email: str) -> Result:
                 return Result.taken(url=show_url)
             if status is Status.NOT_FOUND:
                 return Result.available(url=show_url)
-            return Result.error(reason, url=show_url)
+            return Result.inconclusive(status, reason, url=show_url)
 
         except Exception as e:
             return Result.error(e, url=show_url)

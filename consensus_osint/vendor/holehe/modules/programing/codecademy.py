@@ -1,4 +1,4 @@
-from consensus_osint.core.codecademy_contracts import outcome, setup
+from consensus_osint.core.codecademy_contracts import outcome
 from consensus_osint.core.http import random_user_agent
 from consensus_osint.vendor.holehe.core import apply_mailbox_outcome, lookup_result
 
@@ -17,12 +17,8 @@ async def codecademy(email, client, out):
         "Referer": "https://www.codecademy.com/register?redirect=%2F",
         "Content-Type": "application/json", "Origin": "https://www.codecademy.com",
     }
-    response = await client.get("https://www.codecademy.com/register?redirect=%2F", headers=headers)
-    token, issue = setup(response)
-    if issue is not None:
-        apply_mailbox_outcome(result, issue, http_status=response.status_code)
-        return
-    headers["X-CSRF-Token"] = token
+    # The validation-only API works without a CSRF token. Its former landing
+    # page now returns 404; that unrelated page must not prevent the lookup.
     response = await client.post("https://www.codecademy.com/register/validate", headers=headers,
                                  json={"user": {"email": email}}, follow_redirects=False)
     apply_mailbox_outcome(result, outcome(response), http_status=response.status_code)

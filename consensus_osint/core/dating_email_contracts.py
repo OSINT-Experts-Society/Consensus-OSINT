@@ -30,7 +30,9 @@ def anonymous_token(response):
         return None, reason
     auth = _child(_child(_object(response), "data"), "authAnonymous")
     token = auth.get("token") if auth is not None else None
-    if not valid_token(token):
+    # The provider returns an Authorization value, including its Bearer scheme.
+    credential = token.removeprefix("Bearer ") if isinstance(token, str) else token
+    if not valid_token(credential):
         return None, "Missing or ambiguous anonymous lookup token; no email was submitted."
     return token, None
 
@@ -41,6 +43,16 @@ def outcome(response, site, email):
     if issue is not None:
         return issue, {}, reason
     unknown = (Status.UNKNOWN, {}, "No unambiguous, query-bound email validation result was returned.")
+    if site == "lespark":
+        try:
+            data = json.loads(response.text, object_pairs_hook=_unique_object)
+        except (TypeError, ValueError):
+            return unknown
+        if (isinstance(data, dict) and _bound(data, email)
+                and type(data.get("error")) is int and data["error"] == 9002
+                and data.get("msg") == "User does not exist"
+                and not has_service_error({k: v for k, v in data.items() if k not in {"error", "msg"}})):
+            return Status.NOT_FOUND, {}, None
     data = _object(response)
     if data is None or not _bound(data, email):
         return unknown

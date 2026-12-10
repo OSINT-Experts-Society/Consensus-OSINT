@@ -434,11 +434,17 @@ class Tumblr(BasePlatform, UsernameQueryable, EmailQueryable, PrerequestRequired
             headers={
                 "authorization": f"Bearer {token}",
             },
+            _allowed_statuses=(400,),
         ) as r:
             json_body = await self.get_json(r)
             if not isinstance(json_body.get("response"), dict) or not isinstance(json_body.get("meta"), dict):
                 raise QueryError("Unrecognized Tumblr validation response")
+            meta_status = json_body["meta"].get("status")
+            if type(meta_status) is not int or meta_status != r.status:
+                raise QueryError("Conflicting Tumblr response status")
             if "error" in json_body["response"] and "code" in json_body["response"]:
+                if type(json_body["response"]["code"]) is not int:
+                    raise QueryError("Invalid Tumblr validation code")
                 if json_body["response"]["code"] == 3 and username == query:
                     return self.response_unavailable(
                         username,
@@ -446,6 +452,9 @@ class Tumblr(BasePlatform, UsernameQueryable, EmailQueryable, PrerequestRequired
                         link=Tumblr.USERNAME_LINK_FORMAT.format(query),
                     )
                 elif json_body["response"]["code"] == 2 and email == query:
+                    if (r.status != 400 or json_body["response"]["error"] != "User already exists"
+                            or set(json_body["response"]) != {"error", "code"}):
+                        raise QueryError("Unrecognized Tumblr duplicate-account response")
                     return self.response_unavailable(
                         email,
                         message=json_body["response"]["error"],

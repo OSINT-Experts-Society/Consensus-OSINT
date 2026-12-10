@@ -779,15 +779,16 @@
    "name": "Apple",
    "kind": "email",
    "url": "https://apple.com",
-   "check_url": "https://appleid.apple.com/account/check/email",
+   "check_url": "https://appleid.apple.com/account/validation/appleid",
    "method": "POST",
    "headers": {
     "Content-Type": "application/json",
     "Accept": "application/json",
-    "Referer": "https://appleid.apple.com/account"
+    "Origin": "https://appleid.apple.com",
+    "Referer": "https://account.apple.com/account"
    },
    "payload": {
-    "email": "{email}"
+    "emailAddress": "{email}"
    },
    "detect": {
     "type": "json",
@@ -804,7 +805,8 @@
    "nsfw": false,
    "loud": false,
    "source": "consensus",
-   "extract": []
+   "extract": [],
+   "follow_redirects": false
   },
   {
    "id": "discord",
@@ -1027,18 +1029,25 @@
   },
   {
    "id": "skype-microsoft",
-   "name": "Skype / Microsoft",
+   "name": "Microsoft account",
    "kind": "email",
-   "url": "https://live.com",
-   "check_url": "https://login.live.com/GetCredentialType.srf",
+   "url": "https://account.microsoft.com",
+   "check_url": "https://login.microsoftonline.com/common/GetCredentialType?mkt=en-US",
    "method": "POST",
    "headers": {
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    "Origin": "https://login.microsoftonline.com",
+    "Referer": "https://login.microsoftonline.com/"
    },
    "payload": {
     "username": "{email}",
-    "uaid": "",
-    "isOtherIdpSupported": true
+    "isOtherIdpSupported": true,
+    "checkPhones": false,
+    "isRemoteNGCSupported": false,
+    "isCookieBannerShown": false,
+    "isFidoSupported": false,
+    "originalRequest": "",
+    "flowToken": ""
    },
    "detect": {
     "type": "message",
