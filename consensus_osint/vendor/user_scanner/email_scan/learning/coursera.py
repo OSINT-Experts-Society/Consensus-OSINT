@@ -1,4 +1,6 @@
 import httpx
+
+from consensus_osint.core.email_parity_contracts import result_for
 from consensus_osint.vendor.user_scanner.core.result import Result
 
 
@@ -23,19 +25,7 @@ async def _check(email: str) -> Result:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(url, params=params, json={}, headers=headers)
-            data = response.json()
-
-            if "loginMethods" not in data:
-                return Result.error("Missing 'loginMethods' in response, report it on github")
-
-            methods = data["loginMethods"]
-
-            if not isinstance(methods, list):
-                return Result.error(f"Unexpected data type for loginMethods: {type(methods)}, report it on github")
-            if len(methods) > 0:
-                return Result.taken(url=show_url)
-            else:
-                return Result.available(url=show_url)
+            return result_for(response, "coursera", email, show_url)
 
     except httpx.ConnectTimeout:
         return Result.error("Connection timed out (Coursera)")

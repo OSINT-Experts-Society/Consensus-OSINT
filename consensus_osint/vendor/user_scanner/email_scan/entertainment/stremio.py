@@ -50,6 +50,9 @@ async def _check(email: str) -> Result:
             # inconclusively, without claiming an existing account.
             if flags[1]:
                 return Result.available(url=show_url)
+            if (type(error_data.get("code")) is int and error_data["code"] == 3
+                    and error_data.get("message") == "Wrong passphrase"):
+                return Result.taken(url=show_url)
             return Result.error("Wrong password does not establish account existence", url=show_url)
 
     except httpx.TimeoutException:

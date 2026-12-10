@@ -1,5 +1,8 @@
-import httpx
 import json
+
+import httpx
+
+from consensus_osint.core.email_parity_contracts import result_for
 from consensus_osint.vendor.user_scanner.core.result import Result
 
 
@@ -27,21 +30,7 @@ async def _check(email: str) -> Result:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(url, content=json.dumps(payload), headers=headers)
-
-            if response.status_code == 200:
-                data = response.json()
-                if "accountsData" in data and len(data.get("accountsData", [])) > 0:
-                    return Result.taken(url=show_url)
-                return Result.error("Unexpected response body structure, report it via GitHub issues")
-
-            elif response.status_code == 404:
-                return Result.available(url=show_url)
-
-            elif response.status_code == 429:
-                return Result.error("Rate limited wait for few minutes")
-
-            else:
-                return Result.error(f"Unexpected status code: {response.status_code}, report it via GitHub issues")
+            return result_for(response, "wix", email, show_url)
 
     except httpx.ConnectTimeout:
         return Result.error("Connection timed out! maybe region blocks")

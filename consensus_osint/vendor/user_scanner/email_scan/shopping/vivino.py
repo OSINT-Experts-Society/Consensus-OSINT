@@ -1,4 +1,6 @@
 import httpx
+
+from consensus_osint.core.email_parity_contracts import result_for
 from consensus_osint.vendor.user_scanner.core.result import Result
 
 
@@ -27,23 +29,7 @@ async def _check(email: str) -> Result:
                 headers=headers,
                 json=payload
             )
-
-            if response.status_code == 429:
-                return Result.error("Rate limit exceeded")
-
-            data = response.json()
-            error_msg = data.get("error", "")
-
-            if error_msg == "The supplied email does not exist":
-                return Result.available(url=show_url)
-
-            if not error_msg or "password" in error_msg.lower():
-                return Result.taken(url=show_url)
-
-            if "account has been locked" in error_msg:
-                return Result.taken(url=show_url, extra={"Account status": "locked"})
-
-            return Result.error(f"Vivino Error: {error_msg}", url=show_url)
+            return result_for(response, "vivino", email, show_url)
 
     except httpx.TimeoutException:
         return Result.error("Connection timed out")

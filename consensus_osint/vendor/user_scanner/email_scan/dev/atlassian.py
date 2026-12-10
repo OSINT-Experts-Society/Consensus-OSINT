@@ -36,6 +36,15 @@ async def validate_atlassian(email: str) -> Result:
         if response.status_code == 429:
             return Result.error("Rate limited by Atlassian (429)", url=show_url)
 
+        if response.status_code == 400:
+            body = response.json()
+            errors = body.get("uiErrors") if isinstance(body, dict) else None
+            if isinstance(errors, list) and any(
+                    isinstance(item, dict) and item.get("key") == "captcha"
+                    and item.get("error") == "signup.captcha.response.required.error"
+                    for item in errors):
+                return Result.error("Atlassian requires CAPTCHA (HTTP 400); account status is unknown.", url=show_url)
+
         if response.status_code != 200:
             return Result.error(f"Unexpected response status: {response.status_code}", url=show_url)
 

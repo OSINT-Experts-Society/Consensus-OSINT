@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
+from consensus_osint.core.models import Status
+
 from consensus_osint.core.email_validation import _unique_object
 from consensus_osint.core.mailbox_contracts import http_issue
 from consensus_osint.core.provider_contracts import has_service_error
@@ -72,7 +74,7 @@ async def validate_gravatar(email: str) -> Result:
                     if avatar:
                         media["avatar"] = f"https://www.gravatar.com/avatar/{email_hash}"
                     return Result.taken(url=extra.get("profile_url", PROFILE_HOST), extra=extra, media=media)
-            return Result.error(
+            return Result.inconclusive(Status.UNKNOWN,
                 "No public avatar or bound profile found; this does not establish account absence", url=PROFILE_HOST
             )
     except httpx.TimeoutException:

@@ -150,6 +150,19 @@ class Result:
         return cls(Status.ERROR, reason, **kwargs)
 
     @classmethod
+    def inconclusive(cls, status, reason=None, **kwargs):
+        """Retain a reviewed parser's non-definitive Consensus outcome."""
+        from consensus_osint.core.models import Status as ConsensusStatus
+
+        if not isinstance(status, ConsensusStatus) or status not in (
+                ConsensusStatus.UNKNOWN, ConsensusStatus.BLOCKED,
+                ConsensusStatus.RATE_LIMITED, ConsensusStatus.ERROR):
+            raise ValueError("Expected a non-definitive lookup outcome")
+        result = cls.error(reason, **kwargs)
+        result.consensus_status = status
+        return result
+
+    @classmethod
     def skipped(cls, reason: str | Exception | None = None, **kwargs):
         return cls(Status.SKIPPED, reason, **kwargs)
 
