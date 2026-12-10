@@ -685,6 +685,10 @@ def _to_finding(raw: Any, query: str, meta: _Meta) -> Finding:
     except Exception as exc:  # noqa: BLE001
         reason = f"unreadable reason ({type(exc).__name__})"
     status = _map_status(getattr(res.status, "name", None), reason)
+    typed_status = getattr(res, "consensus_status", None)
+    if isinstance(typed_status, Status) and typed_status in (
+            Status.UNKNOWN, Status.BLOCKED, Status.RATE_LIMITED, Status.ERROR):
+        status = typed_status
 
     extra: dict = {}
     try:

@@ -913,16 +913,24 @@ async def _check_kommo(query: str, ctx: Context) -> Finding:
         "https://www.kommo.com/account/check_login.php",
         data={"LOGIN": query}, headers=_headers(ctx, {"Content-Type": "application/x-www-form-urlencoded"}),
         timeout=ctx.timeout)
+    data = _json(r)
+    if r.status_code == 400 and isinstance(data, dict):
+        invalid = data.get("invalid-params")
+        if isinstance(invalid, list) and any(
+                isinstance(item, dict) and item.get("name") == "captcha" for item in invalid):
+            return _mk("extras-kommo", query, Status.BLOCKED, http_status=r.status_code,
+                       error="Kommo requires CAPTCHA; account status is unknown.")
     guard = _guard_status(r)
     if guard is not None:
-        return _mk("extras-kommo", query, guard, http_status=r.status_code)
-    data = _json(r)
+        return _mk("extras-kommo", query, guard, http_status=r.status_code,
+                   error=f"Kommo lookup returned HTTP {r.status_code}; account status is unknown.")
     status = data.get("status") if isinstance(data, dict) else None
     if status == "used":
         return _mk("extras-kommo", query, Status.FOUND, http_status=r.status_code)
     if status == "free":
         return _mk("extras-kommo", query, Status.NOT_FOUND, http_status=r.status_code)
-    return _mk("extras-kommo", query, Status.UNKNOWN, http_status=r.status_code)
+    return _mk("extras-kommo", query, Status.UNKNOWN, http_status=r.status_code,
+               error="Kommo returned no recognised account verdict.")
 
 
 async def _leakcheck_impl(site_id: str, query: str, ctx: Context) -> Finding:
