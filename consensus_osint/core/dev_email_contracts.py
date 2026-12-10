@@ -31,10 +31,12 @@ def outcome(response, site, email):
     if site == "huggingface":
         error_message = False
         if isinstance(data, dict):
-            fields = set(data) & {"message", "error"}
-            if len(fields) != 1 or set(data) - {"message", "error", "email", "email_address"} or not _bound(data, email):
+            fields = set(data) & {"message", "error", "success"}
+            if len(fields) != 1 or set(data) - {"message", "error", "success", "email", "email_address"} or not _bound(data, email):
                 return unknown
             field = next(iter(fields))
+            if field == "success":
+                return (Status.NOT_FOUND, {}, None) if data[field] == "This email address is available." else unknown
             error_message = field == "error"
             data = data[field]
         if not isinstance(data, str):
@@ -47,7 +49,10 @@ def outcome(response, site, email):
     if not isinstance(data, dict) or not _bound(data, email):
         return unknown
     if site in ("envato", "envato-legacy"):
-        if has_service_error({key: value for key, value in data.items() if key != "error_message"}):
+        if has_service_error({key: value for key, value in data.items() if key not in {"error_message", "errors"}}):
+            return unknown
+        errors = data.get("errors")
+        if errors not in (None, {}) and errors != {"email": ["is already in use"]}:
             return unknown
         message = data.get("error_message")
         if isinstance(message, str) and re.fullmatch(

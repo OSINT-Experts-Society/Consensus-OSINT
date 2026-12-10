@@ -46,6 +46,21 @@ def random_user_agent() -> str:
     return random.choice(USER_AGENTS)
 
 
+def response_from_text(status: int, *, text: str, headers=None, request=None) -> httpx.Response:
+    """Adapt decoded text for a parser without applying wire decoding again.
+
+    Http and HTTPX have already decompressed and decoded this body. Keep
+    provider evidence headers, but replace the stale wire encoding and length.
+    The original charset describes the original bytes, not this UTF-8 copy.
+    """
+    copied = httpx.Headers(headers)
+    for name in ("content-encoding", "content-length", "transfer-encoding"):
+        copied.pop(name, None)
+    response = httpx.Response(status, text=text, headers=copied, request=request)
+    response.encoding = "utf-8"
+    return response
+
+
 @dataclass
 class Response:
     """Transport-agnostic response."""

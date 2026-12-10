@@ -171,6 +171,12 @@ def result_pages(summary, *, show_all=False, limit=0, filters=None):
                 out.print(Text(f"Showing {len(shown)} of {len(rows)} rows; full analysis retains every outcome.", style="dim"))
         out.print()
         out.print(Text(f"Found {len(matches)} · Enriched {sum(has_details(f) for f in matches)} · Inconclusive {inconclusive}", style="bold"))
+        if inconclusive:
+            labels = ((Status.UNKNOWN, "Unknown"), (Status.BLOCKED, "Blocked"),
+                      (Status.RATE_LIMITED, "Rate limited"), (Status.ERROR, "Errors"))
+            counts = [(label, sum(f.effective_status is status for f in findings if f.category not in INFO_CATEGORIES))
+                      for status, label in labels]
+            out.print(Text(" · ".join(f"{label} {count}" for label, count in counts if count), style="dim"))
         out.print(link("All outcomes & full analysis", "all"))
         if matches:
             out.print(Text("Site opens the profile · View opens enriched fields · X marks project coverage.", style="dim"))
